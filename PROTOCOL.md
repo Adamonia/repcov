@@ -1,0 +1,102 @@
+# repcov: experimental protocol
+
+Working title: "Representation coverage predicts the quality of text classifiers: a cross-domain study of untrained input representations".
+Thesis link: "The impact of representations of Textual Input Data on the Quality of Classification Models".
+Positioning: not "coverage hurts", but "a pre-training coverage score explains how much macro-F1 is lost, how the handling of unseen tokens and the number of heads change that loss, and it ranks representations on a new dataset at lower cost". Closest work: Rust et al. 2021, Lopardo et al. 2026, Land and Bartolo 2024, Lotz et al. 2025, Lochter et al. 2020.
+
+Style rule for all text in this project: Simplified Technical English (short sentences, active verbs in code docs; articles use passive voice, no "we"). No em-dashes.
+
+## 1. Research questions
+
+- RQ1 (dose-response). In each dataset, does lower coverage of the input representation (more test token occurrences mapped to untrained or under-trained units) lower macro-F1? How steep is the slope for each representation family?
+- RQ2 (unseen units). How do five ways to represent unseen tokens change this slope: random_rows, unk_untrained, unk_trained, zero, subword_compose?
+- RQ3 (architecture). Does the number of attention heads change the effect (generalises the Scalpel result: many heads average the noise of random rows)?
+- RQ4 (prediction). Can coverage metrics measured before training rank the representations of an unseen dataset (leave-one-dataset-out)? Baselines: training-set size, fertility and continued-word rate (Rust et al. 2021), Zipf fit.
+- RQ5 (cost). How much compute does a choice from the diagnostic save, compared with a full grid, and at what loss of macro-F1 (regret)?
+
+Hypotheses: H1 macro-F1 falls monotonically with under-trained mass u5 for representations trained from scratch; the slope is steepest for random_rows. H2 pretrained encoders have a small slope in u5 but a slope in continued-word rate on domain terms. H3 the gain of zero/unk_trained over random_rows falls with log2(heads). H4 the leave-one-dataset-out ranking has Kendall tau > 0 and beats the baselines.
+
+## 2. Data
+
+Uniform format, one folder per dataset: `data/processed/<name>/{train,dev,test}.jsonl` and `meta.json`.
+- Each jsonl line: `{"id": str, "text": str, "label": str}`; optional `"date": "YYYY-MM-DD"`.
+- `meta.json`: `name, domain, language, task, n_classes, label_names, source_url, license, citation, split_origin ("official" or "created_seed42"), n_train, n_dev, n_test, notes`.
+- Single-label classification only. Drop empty texts. Drop exact duplicate texts inside train (keep the first). Remove exact duplicate texts that occur in train from test and from dev. Drop dev and test rows whose label does not occur in train. Record all counts.
+- If no dev split: take 10 % of train, stratified, seed 42. If no test split: 80/10/10 stratified, seed 42.
+- Caps: train at most 50 000, dev at most 5 000, test at most 10 000 (stratified subsample, seed 42). Record caps in meta.
+- Tier C (cloud, raw GitHub): ohsumed, r8, r52, 20ng, mr (repo yao8839836/text_gcn), pubmed20k_rct (Franck-Dernoncourt/pubmed-rct), medical_abstracts (sebischair/Medical-Abstracts-TC-Corpus), ag_news (mhjabreel/CharCnn_Keras). 20ng, mr, ag_news are general-domain anchors.
+- Tier P (PC, Hugging Face): from `data/registry.yaml`. Aim: 15 to 20 datasets in total, with medical, legal, finance, science, software, security and Polish data.
+- Tier O (own data, PC): StackOverflow-20 (2025 article), PatchDB commits (SPI chapter), GitHub issues (SLM article). Added when the raw text is available.
+
+## 3. Representations, unseen-token handling, models
+
+Word tokenizer (all word-level parts): lowercase, `re.findall(r"\w+|[^\w\s]", text)`. Max length 256 units for neural models; record truncation rate.
+
+| id | representation | model(s) | handling |
+|---|---|---|---|
+| S1 | TF-IDF word 1-2 gram (min_df=2, max 200 000 most frequent features, sublinear tf) | logistic regression (C in {0.1,1,10} on dev) | none (unseen features ignored) |
+| S2 | TF-IDF char_wb 3-5 gram (min_df=2, max 200 000 features) | logistic regression | none |
+| S3 | word counts | multinomial NB (alpha in {0.1,1} on dev) | none |
+| E1 | word embeddings d=128, trained from scratch | pool: mean pooling + dropout 0.2 + linear | random_rows, unk_untrained, unk_trained, zero |
+| E2 | word + hashed char 3-6 grams (2^18 buckets), fastText style | pool | subword_compose |
+| E3 | word embeddings d=128 | CNN (Kim 2014: widths 3,4,5 x 100 filters, max pool) | random_rows, unk_trained, zero |
+| E4 | word embeddings d=128 | Transformer encoder: 2 layers, d_ff 256, heads in {1,2,4,8}, learned [CLS], learned positions | random_rows, unk_trained, zero |
+| B1 | byte-level BPE trained on the train split, vocab in {1000, 8000, 32000} | pool and Transformer (4 heads) | none (no OOV; rare merges are under-trained) |
+| P1 | pretrained encoders, fine-tuned (PC only): bert-base-uncased, roberta-base, one domain encoder per domain (ids verified in registry) | fine-tune, lr 2e-5, batch 32, max 3 epochs, fp16 | pretrained |
+| P2 | frozen sentence embeddings (PC only): ids verified in registry (for example a Qwen3 embedding model and a BGE/E5 model) | logistic regression on embeddings | pretrained |
+
+Unseen-token handling (word level):
+- random_rows: vocabulary from train+dev+test text (transductive; labels not used; this copies the common practice of fitting a tokenizer on all text, as in PatchRNN). Rows of tokens absent from train never get a gradient and keep their random start values.
+- unk_untrained: vocabulary from train (min count 1). Unseen test tokens map to UNK. UNK never occurs in training, so its row stays random.
+- unk_trained: vocabulary from train tokens with count >= 2. Train tokens with count 1 map to UNK, so UNK is trained. Unseen test tokens map to UNK.
+- zero: vocabulary from train (min count 1). Unseen test tokens map to a ZERO id. Its row is fixed at 0 (no gradient). The position stays in the sequence.
+- subword_compose: word vector = mean of hashed char n-gram vectors, plus the word vector if the word is in the train vocabulary.
+
+Training rules (all scratch models): AdamW, lr 1e-2 for pool, 3e-3 for CNN, 1e-3 for Transformer (pool lr from a dev check on r8; CNN and Transformer lr from a calibration block on r8 and ohsumed, lr in {1e-3, 3e-3}, both inits, chosen by dev macro-F1: CNN 3e-3 won 4 of 4 cells; Transformer 1e-3 had the higher mean dev macro-F1 over the 4 cells, 0.639 vs 0.614 (1e-3 won both cells with init 1.0, 3e-3 won both with init 0.02 by small margins); calibration rows are reported apart), batch 64, weight decay 0 on the embedding matrix (weight decay would move untrained rows toward 0 and destroy the treatment), max epochs = min(40, max(base, ceil(1500 / steps per epoch))) with base pool 10 / CNN 8 / Transformer 8 (so small training fractions still get at least 1500 updates), early stopping on dev macro-F1 with patience 3, keep best epoch. The KimCNN masks padding. Embedding init: emb_init_std in {1.0, 0.02} is a MAIN axis for all word-level scratch models (1.0 = PyTorch default; 0.02 = BERT-style small init). Both go in the main text, so random_rows is not a straw man. AMP on CUDA only.
+
+## 4. Interventions (causal, inside each dataset)
+
+- I1 training fraction f in {0.1, 0.25, 0.5, 1.0}: stratified subsample of train, seed dependent. Dev and test do not change.
+- I2 word vocabulary cap V in {2000, 10000, all} (most frequent train words), word-level models only, handlings unk_trained and zero (random_rows with a cap is not defined).
+- I3 test corruption rho in {0, 0.1, 0.2}: replace a fraction rho of whitespace-separated test words with new pseudo-words (random lowercase strings of length 5 to 10, not in any split). Deterministic per (seed, doc id). The model is trained once and evaluated on each rho.
+- Seeds: 0, 1, 2 (PC: add 3, 4 if time permits).
+
+## 5. Coverage metrics (measured before training)
+
+For one representation tokenizer tau and train counts c(u) of unit u (train split of the run only, after the train-fraction subsample). For neural models all counts and metrics use only the units the model sees (the first 256 units of each document); sparse models use whole documents:
+- oov_rate: share of test unit occurrences with c(u) = 0 (or mapped to UNK/ZERO).
+- under5_rate, under20_rate: share of test unit occurrences with c(u) < 5 or < 20 (includes c = 0).
+- type_oov_rate: share of test unit types with c(u) = 0.
+- random_mass: share of test unit occurrences that map to a row that never got a gradient (random_rows: unseen types; unk_untrained: all OOV; other handlings: 0).
+- fertility: mean units per word (test), computed on alphabetic words only (tokens with at least one letter).
+- cont_word_rate: share of alphabetic test words split into 2 or more units (Rust et al. 2021). Single-token retention rate = 1 - cont_word_rate.
+- trunc_rate: share of test documents longer than max length.
+- jsd_train_test: Jensen-Shannon divergence of unit distributions, train vs test.
+- Dataset level: domain_specificity = share of alphabetic test word tokens not in `wordfreq.top_n_list(lang, 50000)`; zipf_alpha = slope of the log-rank vs log-frequency fit on train words.
+For sparse models the unit is the n-gram; a test n-gram is covered when it is in the fitted feature set (df >= 2 and within the 200 000 cap). Counts use 2^22 hash buckets (bounded memory).
+
+## 6. Outcome and cost
+
+Primary: macro-F1 on test, averaged over the classes present in the test labels. Secondary: accuracy, dev macro-F1. Cost: train_time_s, infer_time_s, n_params, peak_mem_mb, device. One result row per (run, rho).
+
+## 7. Results schema (`results/*.jsonl`, append only, resumable)
+
+`run_key` (sha1 of the canonical config without rho, including CODE_VERSION, so a version bump reruns everything), `dataset, domain, language, n_train_used, n_classes, rep_family (sparse|scratch|bpe|pretrained|frozen), rep, model, handling, heads, layers, vocab_cap, bpe_vocab, train_frac, seed, emb_init_std, lr, corruption, macro_f1, dev_macro_f1, accuracy, train_time_s, infer_time_s, n_params, n_params_trainable_seen, peak_mem_mb, device, best_epoch, epochs_run, oov_rate, under5_rate, under20_rate, type_oov_rate, random_mass, fertility, cont_word_rate, trunc_rate, jsd_train_test, domain_specificity, zipf_alpha, code_version, timestamp, config_json`.
+A run is skipped when its run_key is already in the output file.
+
+## 8. Analysis
+
+1. Dose-response per dataset and representation family: macro-F1 vs u5 (and random_mass) over I1-I3. Report slopes with 95 % bootstrap CI.
+2. Mixed-effects model (statsmodels MixedLM): dF1 ~ u5 * handling + rep_family + (1 + u5 | dataset). dF1 = macro-F1 minus the dataset reference (S1, f=1, rho=0, mean over seeds).
+3. Ranks across datasets: Friedman test + Nemenyi post-hoc, critical-difference diagram (Demsar, JMLR 7, 2006), plus pairwise Wilcoxon signed-rank tests with Holm correction (Benavoli et al. 2016).
+4. Heads: gain(zero or unk_trained vs random_rows) vs log2(heads), with seed-level CIs.
+5. Prediction (RQ4): leave-one-dataset-out regression of dF1 on coverage metrics; Kendall tau between predicted and true ranking; regret = best F1 minus F1 of the predicted choice; compare with baselines.
+6. Cost (RQ5): GPU-hours of the full grid vs the diagnostic choice.
+7. Interaction: slope vs domain_specificity.
+
+## 9. Validity rules
+
+- Never fit any vocabulary, TF-IDF, BPE, scaler or hyper-parameter on test data, except the declared transductive random_rows vocabulary (text only, no labels).
+- Model selection on dev only. Test is used once per run.
+- Record every failed run with the error text; do not drop failures silently.
+- Report all runs, including negative results.
