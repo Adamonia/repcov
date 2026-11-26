@@ -1,0 +1,16 @@
+# No torch line. The Windows script installs CUDA torch separately.
+numpy
+pandas
+pyyaml
+scikit-learn
+scipy
+statsmodels
+wordfreq
+tokenizers
+transformers
+sentence-transformers
+psutil
+pytest
+datasets
+matplotlib
+scikit-posthocs

@@ -1,0 +1,16 @@
+numpy
+pandas
+pyyaml
+scikit-learn
+scipy
+statsmodels
+wordfreq
+tokenizers
+transformers
+sentence-transformers
+psutil
+pytest
+torch
+datasets
+matplotlib
+scikit-posthocs

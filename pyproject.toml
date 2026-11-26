@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repcov"
+version = "0.1.0"
+description = "Representation coverage and the quality of text classifiers"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy", "pandas", "pyyaml", "scikit-learn", "scipy", "wordfreq", "tokenizers", "psutil",
+]
+
+[project.optional-dependencies]
+torch = ["torch", "transformers", "sentence-transformers"]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["repcov"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
