@@ -1,0 +1,453 @@
+# repcov registry. Verified on the web on 2026-11-25 with WebFetch of HF pages,
+# the HF API (huggingface.co/api/...) and datasets-server (datasets-server.huggingface.co).
+# "seen" = read on a real page. "est" = estimated, not read from a page. "unverified" = not seen.
+# Sizes are HF split sizes before the protocol filters, caps and de-duplication.
+# For all text_fields: join with ". " (PROTOCOL section 2).
+# Split rule when a split is missing: dev = 10 % of train (stratified, seed 42); if no test, 80/10/10.
+# Use the repo id exactly as written. Do not use loading scripts: for script repos use revision="refs/convert/parquet".
+
+datasets:
+  - name: patent_abstracts
+    hf_id: ccdv/patent-classification
+    hf_config: abstract
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [text]
+    label_field: label
+    label_names:
+      - Human Necessities
+      - Performing Operations; Transporting
+      - Chemistry; Metallurgy
+      - Textiles; Paper
+      - Fixed Constructions
+      - Mechanical Engineering; Lightning; Heating; Weapons; Blasting
+      - Physics
+      - Electricity
+      - General tagging of new or cross-sectional technology
+    n_classes: 9
+    sizes: {train: 25000, dev: 5000, test: 5000}
+    language: en
+    domain: patents
+    has_dates: false
+    license: "not stated on the ccdv card; upstream BigPatent is CC BY 4.0 (card of NortheasternUniversity/big_patent, seen)"
+    paper:
+      title: "BIGPATENT: A Large-Scale Dataset for Abstractive and Coherent Summarization"
+      authors: "Eva Sharma, Chen Li, Lu Wang"
+      venue: "ACL 2019"
+      year: 2019
+      doi_or_anthology_id: "P19-1212"
+    verified_url: https://huggingface.co/datasets/ccdv/patent-classification
+    notes: "Parquet, no script. Config abstract has the patent abstract (the config patent has full text, too long). Text is uncased and space separated. Classes are unbalanced (CPC sections A-H and Y). Label is the first CPC section of the patent."
+
+  - name: lex_scotus
+    hf_id: coastalcph/lex_glue
+    hf_config: scotus
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [text]
+    label_field: label
+    label_names: "from features"   # HF names are the strings '1'..'13'
+    n_classes: 13
+    sizes: {train: 5000, dev: 1400, test: 1400}
+    language: en
+    domain: legal
+    has_dates: false
+    license: cc-by-4.0
+    paper:
+      title: "LexGLUE: A Benchmark Dataset for Legal Language Understanding in English"
+      authors: "Ilias Chalkidis, Abhik Jana, Dirk Hartung, Michael Bommarito, Ion Androutsopoulos, Daniel Martin Katz, Nikolaos Aletras"
+      venue: "ACL 2022 (Proceedings of the 60th Annual Meeting of the ACL)"
+      year: 2022
+      doi_or_anthology_id: "2022.acl-long.297"
+    verified_url: https://huggingface.co/datasets/coastalcph/lex_glue
+    notes: "Repo has parquet folders per config (no script). Single-label: Supreme Court opinion to issue area. The card text says 14 issue areas but the HF features have 13 class names; use the 13 in the data. Documents are very long (about 330 MB for 7800 opinions), so most text is cut at 256 units: record trunc_rate. The opinion date exists in the original data but is not an HF column."
+
+  - name: lex_ledgar
+    hf_id: coastalcph/lex_glue
+    hf_config: ledgar
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [text]
+    label_field: label
+    label_names: "from features"   # 100 names, 0 Adjustments ... 99 Withholdings
+    n_classes: 100
+    sizes: {train: 60000, dev: 10000, test: 10000}
+    language: en
+    domain: legal
+    has_dates: false
+    license: cc-by-4.0
+    paper:
+      title: "LexGLUE: A Benchmark Dataset for Legal Language Understanding in English"
+      authors: "Ilias Chalkidis, Abhik Jana, Dirk Hartung, Michael Bommarito, Ion Androutsopoulos, Daniel Martin Katz, Nikolaos Aletras"
+      venue: "ACL 2022"
+      year: 2022
+      doi_or_anthology_id: "2022.acl-long.297"
+    verified_url: https://huggingface.co/datasets/coastalcph/lex_glue
+    notes: "Single-label: contract provision (SEC EDGAR filings) to its main topic. 100 classes, macro-F1 is dominated by rare classes. Apply the train cap 50000 (protocol)."
+
+  - name: fin_tweets_topic
+    hf_id: zeroshot/twitter-financial-news-topic
+    hf_config: null   # default
+    splits: {train: "train (dev = 10 % of train)", dev: "10 % of train", test: validation}
+    text_fields: [text]
+    label_field: label
+    label_names:
+      - Analyst Update
+      - Fed | Central Banks
+      - Company | Product News
+      - Treasuries | Corporate Debt
+      - Dividend
+      - Earnings
+      - Energy | Oil
+      - Financials
+      - Currencies
+      - General News | Opinion
+      - Gold | Metals | Materials
+      - IPO
+      - Legal | Regulation
+      - M&A | Investments
+      - Macro
+      - Markets
+      - Politics
+      - Personnel Change
+      - Stock Commentary
+      - Stock Movement
+    n_classes: 20
+    sizes: {train: 16990, dev: "10 % of train", test: 4117}
+    language: en
+    domain: finance
+    has_dates: false
+    license: mit
+    paper: null
+    verified_url: https://huggingface.co/datasets/zeroshot/twitter-financial-news-topic
+    notes: "Plain CSV files (topic_train.csv, topic_valid.csv), no script. HF has only train and validation, so validation is used as test. The card says 21,107 documents; datasets-server counts 16,990 + 4,117 = 21,107. Short tweets. No paper; the card has no citation. Label order from the card text; check the order against topic_dataset_meta.txt in the repo before use."
+
+  - name: fin_tweets_sentiment
+    hf_id: zeroshot/twitter-financial-news-sentiment
+    hf_config: null   # default
+    splits: {train: "train (dev = 10 % of train)", dev: "10 % of train", test: validation}
+    text_fields: [text]
+    label_field: label
+    label_names: [Bearish, Bullish, Neutral]
+    n_classes: 3
+    sizes: {train: 9543, dev: "10 % of train", test: 2388}
+    language: en
+    domain: finance
+    has_dates: false
+    license: mit
+    paper: null
+    verified_url: https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment
+    notes: "Plain CSV (sent_train.csv, sent_valid.csv). The card says 9,938 and 2,486 rows but datasets-server counts 9,543 and 2,388; use the datasets-server numbers. Validation is used as test. Same tweet source as the topic set, so keep the two sets out of the same cross-domain pooled analysis cell or flag it (texts may overlap)."
+
+  - name: arxiv_abstracts_single
+    hf_id: TimSchopf/arxiv_categories
+    hf_config: default
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [title, abstract]
+    label_field: categories   # list of strings; label = the single element
+    label_names: "from data (hierarchical strings with '->'); count after filter"
+    n_classes: "up to about 130 (card says 130 classes); drop classes with fewer than 50 train rows after the filter"
+    sizes: {train: 163168, dev: 20396, test: 20397}   # before the single-label filter
+    language: en
+    domain: scientific_literature
+    has_dates: true
+    date_field: creation_date   # timestamp[ns, UTC]
+    license: mit
+    paper:
+      title: "Efficient Few-shot Learning for Multi-label Classification of Scientific Documents with Many Classes"
+      authors: "Tim Schopf, Alexander Blatzheim, Nektarios Machner, Florian Matthes"
+      venue: "ICNLSP 2024 (International Conference on Natural Language and Speech Processing)"
+      year: 2024
+      doi_or_anthology_id: "2024.icnlsp-1.21"
+    verified_url: https://huggingface.co/datasets/TimSchopf/arxiv_categories
+    notes: "MULTI-LABEL source. Single-label version: keep only rows where len(categories) == 1 (train: 112,446 of 163,168, 69 %, from datasets-server statistics). Label = that one category. Then apply the train cap 50000. Rows with 2 to 4 categories are dropped. Parquet, no script. Dates allow a temporal split (use creation_date)."
+
+  - name: so_quality
+    hf_id: NickyNicky/60k-stack-overflow-questions-with-quality-rate
+    hf_config: default
+    splits: {train: "80 % of train (stratified, seed 42)", dev: "10 % of train", test: "10 % of train"}
+    text_fields: [Title, Body]
+    label_field: Y
+    label_names: [HQ, LQ_EDIT, LQ_CLOSE]
+    n_classes: 3
+    sizes: {train: 45000, dev: null, test: null}   # one HF split only; 15,000 rows per class
+    language: en
+    domain: software_engineering
+    has_dates: true
+    date_field: CreationDate   # string, 19 chars; questions from 2016 to 2020, UTC
+    license: "not stated on the HF mirror; upstream GitHub repo Moradnejad/StackOverflow-Questions-Quality-Dataset is MIT (seen)"
+    paper:
+      title: "Multi-View Approach to Suggest Moderation Actions in Community Question Answering Sites"
+      authors: "Issa Annamoradnejad, Jafar Habibi, Mohammadamin Fazli"
+      venue: "Information Sciences, vol. 600, pp. 144-154"
+      year: 2022
+      doi_or_anthology_id: "10.1016/j.ins.2022.03.085"
+    verified_url: https://huggingface.co/datasets/NickyNicky/60k-stack-overflow-questions-with-quality-rate
+    notes: "Third-party mirror with train split only (45,000 of the 60,000 questions). The original 15,000 test rows are not in the mirror. Because dates exist, a temporal split (oldest 80 % train, next 10 % dev, newest 10 % test) is better than a random one; choose one rule in the converter and record it. Body contains HTML: strip tags. Classes: HQ = good, no edits; LQ_EDIT = negative score and edited; LQ_CLOSE = closed without edits. Stack Overflow content license (CC BY-SA) not verified here."
+
+  - name: devign_defect
+    hf_id: google/code_x_glue_cc_defect_detection
+    hf_config: default
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [func]
+    label_field: target
+    label_names: ["False (not vulnerable)", "True (vulnerable)"]
+    n_classes: 2
+    sizes: {train: 21854, dev: 2732, test: 2732}
+    language: "C source code (not natural language)"
+    domain: software_security
+    has_dates: false
+    license: "C-UDA (Computational Use of Data Agreement), seen on the card"
+    paper:
+      title: "Devign: Effective Vulnerability Identification by Learning Comprehensive Program Semantics via Graph Neural Networks"
+      authors: "Yaqin Zhou, Shangqing Liu, Jingkai Siow, Xiaoning Du, Yang Liu"
+      venue: "NeurIPS 2019, pp. 10197-10207"
+      year: 2019
+      doi_or_anthology_id: null
+    verified_url: https://huggingface.co/datasets/google/code_x_glue_cc_defect_detection
+    notes: "Parquet, no script. Binary vulnerability label on C functions (project and commit_id columns exist, no date). Not English or Polish text: this is code. Include only if the study accepts code as a domain (fits the CodeBERT row). Word tokenizer of the protocol splits code into identifiers and symbols. Cast the boolean to the strings 'False'/'True' in jsonl."
+
+  - name: cve_cwe
+    hf_id: exploitintel/cve-cwe-consensus
+    hf_config: default
+    splits: {train: train, dev: validation, test: test}
+    text_fields: ["messages[role=user].content"]   # the CVE description
+    label_field: "messages[role=assistant].content"   # CWE id string, for example CWE-79
+    label_names: "from data; count after filter (card: 127 distinct CWEs, about 117 with 50 or more examples)"
+    n_classes: "about 117 to 127"
+    sizes: {train: 50074, dev: 11052, test: 10514}   # before the single-label filter
+    language: en
+    domain: cybersecurity
+    has_dates: false
+    license: cc-by-4.0
+    paper: null
+    verified_url: https://huggingface.co/datasets/exploitintel/cve-cwe-consensus
+    notes: "MULTI-LABEL source (about 14 % of rows have 2 or more CWEs, comma separated, from the card). Single-label version: keep rows whose assistant content has no comma. Data is a chat format (system, user, assistant), the system turn is ignored. Labels are the agreement of NVD and CNA CWE (View-1003 roll-up). Train is capped at 1500 per class by the authors, so train is more balanced than dev and test (natural prevalence): a distribution shift. Card says consensus rows skew to CVEs from 2023 on. No date column. A 2026 HF card, no paper. Backup if this one fails: stasvinokur/cve-and-cwe-dataset-1999-2025 (CC0-1.0, one CSV CVE_CWE_2025.csv, columns ID, CVE-ID, DESCRIPTION, CWE-ID, one CWE per row, no splits; the year is in CVE-ID; drop NVD-CWE-Other)."
+
+  - name: health_fact
+    hf_id: ImperialCollegeLondon/health_fact
+    hf_config: default   # use revision="refs/convert/parquet"
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [claim, main_text]
+    label_field: label
+    label_names: [false, mixture, true, unproven]
+    n_classes: 4
+    sizes: {train: 9832, dev: 1225, test: 1235}
+    language: en
+    domain: biomedical_public_health
+    has_dates: true
+    date_field: date_published   # string, for example "April 19, 2006"; parse in the converter
+    license: mit
+    paper:
+      title: "Explainable Automated Fact-Checking for Public Health Claims"
+      authors: "Neema Kotonya, Francesca Toni"
+      venue: "EMNLP 2020, pp. 7740-7754"
+      year: 2020
+      doi_or_anthology_id: "2020.emnlp-main.623"
+    verified_url: https://huggingface.co/datasets/ImperialCollegeLondon/health_fact
+    notes: "The main repo has only a loading script (health_fact.py). Use revision='refs/convert/parquet' (tree seen: folder default). Check the parquet split sizes after the first download: the card shows 1,225 and 1,221 for validation. Possible label -1 (unlabelled) rows: drop them if present (the card does not mention it; not checked). Texts are long (main_text); the claim is joined first so it survives truncation. Public health fact-checks, not clinical notes."
+
+  - name: drug_reviews
+    hf_id: lewtun/drug-reviews
+    hf_config: default
+    splits: {train: "train (dev = 10 % of train, stratified)", dev: "10 % of train", test: test}
+    text_fields: [review]
+    label_field: condition
+    label_names: "from data: the 20 most frequent conditions in train"
+    n_classes: 20
+    sizes: {train: 161297, dev: "10 % of train", test: 53766}
+    language: en
+    domain: clinical_patient_text
+    has_dates: true
+    date_field: date   # string, for example "May 20, 2012"; parse in the converter
+    license: "CC BY 4.0 (UCI page, seen); the lewtun mirror card has no license field"
+    paper:
+      title: "Drug Reviews (Drugs.com)"
+      authors: "Surya Kallumadi, Felix Graesser"
+      venue: "UCI Machine Learning Repository"
+      year: 2018
+      doi_or_anthology_id: "10.24432/C5SK5S"
+    verified_url: https://huggingface.co/datasets/lewtun/drug-reviews
+    notes: "Parquet in the mirror (train 161,297 + test 53,766 = 215,063, the UCI count). Label choice: topic = condition, keep the top 20 conditions by train count and drop the rest; also drop missing values (899 missing in train) and junk values that contain '</span>' or 'users found this comment helpful'. This keeps a vocabulary-driven task (drug and disease names). An alternative label is rating (1 to 10, float) binned; not used. The original paper (Graesser et al., DH 2018) was not seen on a page, so only the UCI citation is given. Patient language, not clinical notes. Drop rows with empty review. Apply the train cap 50000 (stratified)."
+
+  - name: polemo2_in
+    hf_id: allegro/klej-polemo2-in
+    hf_config: default
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [sentence]
+    label_field: target
+    label_names: ["__label__meta_zero", "__label__meta_minus_m", "__label__meta_plus_m", "__label__meta_amb"]
+    n_classes: 4
+    sizes: {train: 5783, dev: 723, test: 722}
+    language: pl
+    domain: general_consumer_reviews_pl
+    has_dates: false
+    license: "CC BY-NC-SA 4.0 (non-commercial; fine for academic research, state it in the article)"
+    paper:
+      title: "Multi-Level Sentiment Analysis of PolEmo 2.0: Extended Corpus of Multi-Domain Consumer Reviews"
+      authors: "Jan Kocon, Piotr Milkowski, Monika Zasko-Zielinska"
+      venue: "CoNLL 2019, pp. 980-991"
+      year: 2019
+      doi_or_anthology_id: "10.18653/v1/K19-1092"
+    verified_url: https://huggingface.co/datasets/allegro/klej-polemo2-in
+    notes: "CSV files (train.csv, valid.csv, test.csv), no script (the repo clarin-pl/polemo2-official has a script: do not use). target is a string class, not ClassLabel. Train counts: amb 1050, plus_m 1568, zero 971, minus_m 2194 (datasets-server statistics). The card text maps minus and plus labels in a confusing way; the study needs only distinct class ids, so keep the raw strings. Reviews of four domains mixed (medicine, hotels, products, school); mean length about 780 characters. Treated as the general Polish dataset."
+
+  - name: abusive_clauses_pl
+    hf_id: laugustyniak/abusive-clauses-pl
+    hf_config: default   # the HF repo has only the 'default' config (fixed after the first PC run)
+    splits: {train: train, dev: validation, test: test}
+    text_fields: [text]
+    label_field: label
+    label_names: [KLAUZULA_ABUZYWNA, BEZPIECZNE_POSTANOWIENIE_UMOWNE]
+    n_classes: 2
+    sizes: {train: 4284, dev: 1519, test: 3453}
+    language: pl
+    domain: legal_pl
+    has_dates: false
+    license: "CC BY-NC-SA 4.0 (non-commercial; fine for academic research, state it in the article)"
+    paper:
+      title: "This is the way: designing and compiling LEPISZCZE, a comprehensive NLP benchmark for Polish"
+      authors: "Lukasz Augustyniak, Kamil Tagowski, Albert Sawczyn, Denis Janiak, Roman Bartusiak, Adrian Szymczak, Arkadiusz Janz, Piotr Szymanski, Marcin Watroba, Mikolaj Morzy, Tomasz Kajdanowicz, Maciej Piasecki"
+      venue: "NeurIPS 2022 Datasets and Benchmarks (Advances in Neural Information Processing Systems 35, pp. 21805-21818)"
+      year: 2022
+      doi_or_anthology_id: null
+    verified_url: https://huggingface.co/datasets/laugustyniak/abusive-clauses-pl
+    notes: "The repo has a loading script (abusive-clauses-pl.py) plus CSVs (train.csv, dev.csv, test.csv). Use revision='refs/convert/parquet' (tree seen: folder abusive-clauses-pl) or read the CSVs directly. Binary: abusive consumer-contract clause or not. Only 2 classes. Short sentences. Specialized Polish domain (consumer contract law). Class balance not checked."
+
+models:
+  - name: bert_base_uncased
+    hf_id: google-bert/bert-base-uncased   # the short id bert-base-uncased redirects here
+    kind: encoder
+    domain: general_en
+    params: "110,106,428 (seen)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with [CLS] pooled output plus linear head; lowercase tokenizer"
+    license: apache-2.0
+    verified_url: https://huggingface.co/google-bert/bert-base-uncased
+
+  - name: roberta_base
+    hf_id: FacebookAI/roberta-base   # the short id roberta-base redirects here
+    kind: encoder
+    domain: general_en
+    params: "124,697,947 (seen)"
+    max_len: 512   # 514 positions, 512 tokens (not read from a page)
+    pooling_or_prompt: "fine-tune with <s> token head plus linear; case sensitive BPE"
+    license: mit
+    verified_url: https://huggingface.co/FacebookAI/roberta-base
+
+  - name: xlm_roberta_base
+    hf_id: FacebookAI/xlm-roberta-base   # the short id xlm-roberta-base redirects here
+    kind: encoder
+    domain: multilingual
+    params: "278,885,778 (seen)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with <s> token head plus linear; use for Polish and as multilingual control"
+    license: mit
+    verified_url: https://huggingface.co/FacebookAI/xlm-roberta-base
+
+  - name: biomedbert
+    hf_id: microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
+    kind: encoder
+    domain: biomedical
+    params: "about 110M (est, BERT-base size; no safetensors metadata)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with [CLS] head plus linear; uncased PubMed vocabulary"
+    license: mit
+    verified_url: https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
+    notes: "Weights only as pytorch_model.bin (and flax). Loading .bin needs torch >= 2.6 with recent transformers."
+
+  - name: legal_bert
+    hf_id: nlpaueb/legal-bert-base-uncased
+    kind: encoder
+    domain: legal
+    params: "about 110M (est, BERT-base size)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with [CLS] head plus linear; uncased"
+    license: cc-by-sa-4.0
+    verified_url: https://huggingface.co/nlpaueb/legal-bert-base-uncased
+    notes: "Weights only as pytorch_model.bin (plus tf and flax). Same torch note as above."
+
+  - name: scibert
+    hf_id: allenai/scibert_scivocab_uncased
+    kind: encoder
+    domain: scientific
+    params: "about 110M (est)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with [CLS] head plus linear; uncased, scivocab"
+    license: "not shown in the HF metadata (unverified); upstream allenai/scibert is Apache-2.0 (not checked)"
+    verified_url: https://huggingface.co/allenai/scibert_scivocab_uncased
+    notes: "Weights only as pytorch_model.bin (and flax). The HF API gave no license tag, no pipeline tag."
+
+  - name: codebert
+    hf_id: microsoft/codebert-base
+    kind: encoder
+    domain: code
+    params: "about 125M (est, RoBERTa-base size; card says initialized from RoBERTa-base)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with <s> token head plus linear"
+    license: "not stated on the HF page (unverified); upstream repo believed MIT (not checked)"
+    verified_url: https://huggingface.co/microsoft/codebert-base
+    notes: "Weights as pytorch_model.bin (and tf, flax, rust). Paper: Feng et al., CodeBERT, arXiv:2002.08155 (seen on card)."
+
+  - name: herbert_base_cased
+    hf_id: allegro/herbert-base-cased
+    kind: encoder
+    domain: polish
+    params: "about 124M (est)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with <s> token head plus linear; cased"
+    license: cc-by-4.0
+    verified_url: https://huggingface.co/allegro/herbert-base-cased
+    notes: "Weights as pytorch_model.bin (plus tf, flax)."
+
+  - name: sec_bert_base
+    hf_id: nlpaueb/sec-bert-base
+    kind: encoder
+    domain: finance
+    params: "110M (seen on card)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with [CLS] head plus linear; plain base variant, no number replacement needed"
+    license: cc-by-sa-4.0
+    verified_url: https://huggingface.co/nlpaueb/sec-bert-base
+    notes: "Pre-trained on 260,773 10-K filings (1993 to 2019), 30k WordPiece vocabulary. Base model, not a task fine-tune. Best match for lex_ledgar (SEC contracts). Weights as pytorch_model.bin (plus tf)."
+
+  - name: finbert_pretrain
+    hf_id: yiyanghkust/finbert-pretrain
+    kind: encoder
+    domain: finance
+    params: "about 110M (est)"
+    max_len: 512
+    pooling_or_prompt: "fine-tune with [CLS] head plus linear"
+    license: "not stated (unverified): HF metadata and card have no license"
+    verified_url: https://huggingface.co/yiyanghkust/finbert-pretrain
+    notes: "Base pre-trained model (10-K, 10-Q, earnings calls, analyst reports; 4.9B tokens), not the sentiment model. Paper: Yang, Uy, Huang, arXiv:2006.08097 (seen on card). Use as second finance encoder only if the license is accepted. Weights as pytorch_model.bin only. ProsusAI/finbert is a sentiment fine-tune and is NOT used."
+
+  - name: qwen3_embedding_0_6b
+    hf_id: Qwen/Qwen3-Embedding-0.6B
+    kind: embedding
+    domain: general_multilingual
+    params: "595,776,512 (seen)"
+    max_len: "32768 (use 256)"
+    pooling_or_prompt: "last-token pooling, then L2 normalize; padding_side=left; for classification use no prompt for documents (card: documents need no instruction); optional query form 'Instruct: {task}\\nQuery:{text}'; needs transformers >= 4.51.0"
+    license: apache-2.0
+    verified_url: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+    notes: "Safetensors. About 1.2 GB in fp16, fits 24 GB at batch 64 and length 256 with a wide margin. Output dimension up to 1024."
+
+  - name: bge_base_en_v1_5
+    hf_id: BAAI/bge-base-en-v1.5
+    kind: embedding
+    domain: general_en
+    params: "about 109M (est; not stated on the card)"
+    max_len: 512
+    pooling_or_prompt: "CLS pooling (first token last hidden state), L2 normalize; no instruction needed for documents (the query instruction is only for short-query retrieval)"
+    license: mit
+    verified_url: https://huggingface.co/BAAI/bge-base-en-v1.5
+    notes: "Dimension 768. English only."
+
+  - name: multilingual_e5_base
+    hf_id: intfloat/multilingual-e5-base
+    kind: embedding
+    domain: multilingual
+    params: "about 278M (est, XLM-R base size; 12 layers, 768 dim seen on card)"
+    max_len: 512
+    pooling_or_prompt: "masked average pooling, L2 normalize; every input needs a prefix; for classification use 'query: '"
+    license: mit
+    verified_url: https://huggingface.co/intfloat/multilingual-e5-base
+    notes: "Use for Polish data. Languages: 100 (from xlm-roberta)."
