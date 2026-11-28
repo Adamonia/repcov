@@ -1,0 +1,133 @@
+# Full grid for the PC (RTX 4090), ordered by priority. The runner runs blocks in this order
+# and resumes, so PHASE 1 gives the core results first. "phase" is only used by --list.
+# Datasets: every folder in data/processed plus every dataset in data/registry.yaml.
+# Datasets that are not on disk are skipped with a warning.
+# Model tokens are resolved per dataset from data/registry.yaml (see repcov/pairing.py):
+#   @general_encoder  en: roberta-base, pl: xlm-roberta-base
+#   @domain_encoder   domain encoder of the dataset domain (none for general domains: skipped)
+#   @frozen_embedders en: Qwen3-Embedding-0.6B + bge-base-en-v1.5, pl: Qwen3-Embedding-0.6B + multilingual-e5-base
+#   @bert_base_en     bert-base-uncased, English datasets only
+defaults:
+  datasets: ["@all_datasets"]
+  corruption: [0.0, 0.1, 0.2]
+  train_frac: 1.0
+  seed: 0
+  emb_init_std: 1.0
+
+blocks:
+  # ===================== PHASE 1: core results =====================
+  - name: S_sparse
+    phase: 1
+    variants:
+      - {rep: tfidf_word, model: lr}
+      - {rep: tfidf_char, model: lr}
+      - {rep: counts_word, model: nb}
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [0]
+
+  - name: E1_pool
+    phase: 1
+    rep: word
+    model: pool
+    handling: [random_rows, unk_untrained, unk_trained, zero]
+    emb_init_std: [1.0, 0.02]
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [0, 1, 2]
+
+  - name: P2_frozen
+    phase: 1
+    rep: ["@frozen_embedders"]
+    model: frozen_lr
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [0]
+
+  - name: E4_core
+    phase: 1
+    rep: word
+    model: transformer
+    heads: [1, 4]
+    handling: [random_rows, zero]
+    emb_init_std: [1.0, 0.02]
+    train_frac: [0.25, 1.0]
+    seed: [0, 1, 2]
+
+  - name: P1_core
+    phase: 1
+    rep: ["@general_encoder", "@domain_encoder"]
+    model: finetune
+    train_frac: [0.1, 1.0]
+    seed: [0]
+
+  # ===================== PHASE 2: extensions =====================
+  - name: E4_heads
+    phase: 2
+    rep: word
+    model: transformer
+    heads: [2, 8]
+    handling: [random_rows, zero]
+    emb_init_std: [1.0, 0.02]
+    train_frac: 1.0
+    seed: [0, 1, 2]
+
+  - name: E4_unk
+    phase: 2
+    rep: word
+    model: transformer
+    heads: 4
+    handling: [unk_trained, unk_untrained]
+    emb_init_std: [1.0, 0.02]
+    train_frac: 1.0
+    seed: [0, 1, 2]
+
+  - name: E3_cnn
+    phase: 2
+    rep: word
+    model: cnn
+    handling: [random_rows, unk_trained, zero]
+    emb_init_std: [1.0, 0.02]
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [0, 1, 2]
+
+  - name: B1_bpe
+    phase: 2
+    rep: bpe
+    variants:
+      - {model: pool}
+      - {model: transformer, heads: 4}
+    bpe_vocab: [1000, 8000, 32000]
+    train_frac: [0.25, 1.0]
+    seed: [0, 1]
+
+  - name: E2_subword_pool
+    phase: 2
+    rep: word_subword
+    model: pool
+    handling: subword_compose
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [0, 1, 2]
+
+  - name: I2_vocab_cap
+    phase: 2
+    rep: word
+    variants:
+      - {model: pool}
+      - {model: transformer, heads: 4}
+    handling: [unk_trained, zero]   # random_rows with a cap is not defined
+    vocab_cap: [2000, 10000]
+    emb_init_std: 1.0
+    train_frac: 1.0
+    seed: [0, 1, 2]
+
+  - name: P1_bert
+    phase: 2
+    rep: ["@bert_base_en"]
+    model: finetune
+    train_frac: 1.0
+    seed: [0]
+
+  - name: P1_more
+    phase: 2
+    rep: ["@general_encoder", "@domain_encoder"]
+    model: finetune
+    train_frac: 1.0
+    seed: [1, 2]

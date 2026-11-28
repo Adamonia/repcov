@@ -1,0 +1,12 @@
+defaults:
+  datasets: [r8]
+  corruption: [0.0]
+  train_frac: 1.0
+  seed: 0
+blocks:
+  - name: lr_check_pool
+    rep: word
+    model: pool
+    handling: [zero]
+    emb_init_std: [1.0, 0.02]
+    lr: [0.001, 0.003, 0.01]

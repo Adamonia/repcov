@@ -1,0 +1,60 @@
+# Cloud pilot grid (2 CPUs). Blocks run in priority order. Resumable.
+# "corruption" is a list of evaluation levels (train once, test at each level).
+defaults:
+  datasets: [r8, ohsumed, mr, r52, 20ng, medical_abstracts, so20, ag_news, pubmed20k_rct]
+  corruption: [0.0, 0.1, 0.2]
+  train_frac: 1.0
+  seed: 0
+
+blocks:
+  # ---- stream A (sparse, sklearn) ----
+  - name: S1_S3_sparse
+    variants:
+      - {rep: tfidf_word, model: lr}
+      - {rep: counts_word, model: nb}
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [0]
+
+  # char n-gram LR needs about 4 GB at f=0.5 on 20ng; f=1.0 does not fit the 8 GB cloud box (PC only)
+  - name: S2_char_cloud
+    variants:
+      - {rep: tfidf_char, model: lr}
+    train_frac: [0.1, 0.25, 0.5]
+    seed: [0]
+
+  # ---- stream B (torch, 1 thread each) ----
+  - name: E1_pool_seed0
+    rep: word
+    model: pool
+    handling: [random_rows, unk_untrained, unk_trained, zero]
+    emb_init_std: [1.0, 0.02]
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [0]
+
+  - name: lr_calibration_cnn_transformer
+    datasets: [r8, ohsumed]
+    rep: word
+    variants:
+      - {model: cnn}
+      - {model: transformer, heads: 4}
+    handling: [zero]
+    emb_init_std: [1.0, 0.02]
+    lr: [0.001, 0.003]
+    corruption: [0.0]
+
+  - name: E4_heads_pilot
+    datasets: [r8, ohsumed, mr]
+    rep: word
+    model: transformer
+    heads: [1, 2, 4, 8]
+    handling: [random_rows, zero]
+    emb_init_std: [1.0]
+    seed: [0, 1]
+
+  - name: E1_pool_seeds12
+    rep: word
+    model: pool
+    handling: [random_rows, unk_untrained, unk_trained, zero]
+    emb_init_std: [1.0, 0.02]
+    train_frac: [0.1, 0.25, 0.5, 1.0]
+    seed: [1, 2]

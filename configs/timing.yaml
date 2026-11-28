@@ -1,0 +1,51 @@
+# cuda rows: RTX 4090 PC. cpu sparse rows: i9-12900K. Other cpu rows are cloud-box guesses.
+# Estimate for one run = overhead_s[family]
+#   + n_train_used / 1000 * sec_per_1k_docs_epoch[device][key] * expected_epochs[key]
+#   + n_test / 1000 * n_corruption_levels * sec_per_1k_docs_epoch[device][key] / 3
+# For sparse models one "epoch" is the whole fit, including the grid over C or alpha.
+overhead_s:
+  cpu: {sparse: 5, scratch: 20, bpe: 40, pretrained: 60, frozen: 60}
+  cuda: {sparse: 5, scratch: 8, bpe: 15, pretrained: 40, frozen: 10}
+# Scratch models: epochs = epochs_for(model, n_train_used) * early_stop_factor (see run.py).
+early_stop_factor: 0.7
+# Frozen embeddings: seconds per 1000 docs, once per (dataset, model), then cached on disk.
+embed_sec_per_1k_docs:
+  cpu: {qwen: 60, base: 25}
+  cuda: {qwen: 1.5, base: 0.6}
+expected_epochs:
+  lr_tfidf_word: 1
+  lr_tfidf_char: 1
+  nb_counts_word: 1
+  pool_word: 7
+  pool_subword: 7
+  cnn_word: 6
+  transformer_word: 6
+  bpe_pool: 7
+  bpe_transformer: 6
+  finetune: 3
+  frozen: 1
+sec_per_1k_docs_epoch:
+  cpu:
+    lr_tfidf_word: 3
+    lr_tfidf_char: 12
+    nb_counts_word: 0.5
+    pool_word: 3
+    pool_subword: 8
+    cnn_word: 4
+    transformer_word: 25
+    bpe_pool: 3
+    bpe_transformer: 25
+    finetune: 1500
+    frozen: 600
+  cuda:
+    lr_tfidf_word: 3
+    lr_tfidf_char: 12
+    nb_counts_word: 0.5
+    pool_word: 0.05
+    pool_subword: 0.3
+    cnn_word: 0.08
+    transformer_word: 0.12
+    bpe_pool: 0.05
+    bpe_transformer: 0.12
+    finetune: 1.2
+    frozen: 1.0
