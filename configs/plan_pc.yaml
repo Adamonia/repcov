@@ -1,0 +1,18 @@
+# Plan for the PC (RTX 4090, 16 cores). Three streams run in parallel.
+# gpu_pretrained is the only stream that loads HF encoders, so two fine-tunes never share the GPU.
+# Blocks keep the priority order of grid_pc.yaml (phase 1 first).
+# Start: python -m repcov.launch --plan configs/plan_pc.yaml
+grid: configs/grid_pc.yaml
+streams:
+  - name: gpu_pretrained
+    device: cuda
+    blocks: [P2_frozen, P1_core, P1_bert, P1_more]
+    env: {OMP_NUM_THREADS: "4"}
+  - name: gpu_scratch
+    device: cuda
+    blocks: [E1_pool, E4_core, E4_heads, E4_unk, E3_cnn, B1_bpe, E2_subword_pool, I2_vocab_cap]
+    env: {OMP_NUM_THREADS: "6"}
+  - name: cpu_sparse
+    device: cpu
+    blocks: [S_sparse]
+    env: {REPCOV_THREADS: "4"}
