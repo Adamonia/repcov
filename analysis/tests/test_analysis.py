@@ -1,0 +1,95 @@
+"""Run the analysis on synthetic results and check the known effects."""
+import os
+import sys
+
+import pandas as pd
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from analysis import run_all, synthetic  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def out(tmp_path_factory):
+    root = tmp_path_factory.mktemp("synth")
+    res = root / "results"
+    res.mkdir()
+    synthetic.write(str(res / "runs_synth.jsonl"), n_datasets=6)
+    o = str(root / "out")
+    status = run_all.main(["--results", str(res), "--out", o])
+    return o, status
+
+
+def test_all_parts_done(out):
+    o, status = out
+    assert set(status.values()) == {"done"}, status
+
+
+def test_outputs_written(out):
+    o, _ = out
+    names = ["dose_response_slopes.csv", "dose_response_slopes.md",
+             "fig_dose_response_under5.png", "fig_dose_response_under5.pdf",
+             "mixed_coefficients.csv", "ranks_average.csv",
+             "fig_critical_difference.png", "fig_critical_difference.pdf",
+             "heads_gain.csv", "heads_slopes.csv", "fig_heads.png",
+             "predict_summary.csv", "predict_per_dataset.csv", "cost.csv",
+             "specificity.csv", "fig_specificity.png", "SUMMARY.md"]
+    for n in names:
+        assert os.path.getsize(os.path.join(o, n)) > 0, n
+    txt = open(os.path.join(o, "SUMMARY.md")).read()
+    assert "not ok (excluded): 5" in txt
+
+
+def test_dose_response_negative(out):
+    t = pd.read_csv(os.path.join(out[0], "dose_response_slopes.csv"))
+    u = t[(t.x == "under5_rate") & (t.rep_family == "scratch")]
+    assert (u.slope < 0).mean() > 0.9
+    assert (u.ci_high < 0).mean() > 0.8
+    rr = t[(t.x == "random_mass") & (t.handling == "random_rows")]
+    assert rr.slope.median() < 0
+
+
+def test_mixed_sign(out):
+    t = pd.read_csv(os.path.join(out[0], "mixed_coefficients.csv")).set_index("term")
+    assert t.loc["under5_rate", "coef"] < -0.1
+    assert os.path.exists(os.path.join(out[0], "mixed_model_used.txt"))
+
+
+def test_ranks(out):
+    t = pd.read_csv(os.path.join(out[0], "ranks_average.csv"))
+    assert "bert" in t.cfg.iloc[0]
+
+
+def test_heads_slope(out):
+    t = pd.read_csv(os.path.join(out[0], "heads_slopes.csv"))
+    p = t[(t.dataset == "POOLED")]
+    assert (p.slope_per_doubling < 0).all()
+    assert (p.slope_per_doubling > -0.1).all()
+
+
+def test_predict(out):
+    s = pd.read_csv(os.path.join(out[0], "predict_summary.csv")).set_index("method")
+    assert s.loc["coverage_ridge", "mean_tau"] > 0.3
+    assert set(s.index) >= {"baseline_log_n", "baseline_fertility_cont", "baseline_zipf"}
+    assert s.loc["coverage_ridge", "mean_regret"] < 0.1
+
+
+def test_cost(out):
+    c = pd.read_csv(os.path.join(out[0], "cost.csv")).set_index("method")
+    assert c.loc["coverage_ridge", "saved_gpu_h"] > 0
+
+
+def test_specificity_positive_steeper(out):
+    t = pd.read_csv(os.path.join(out[0], "specificity.csv"))
+    a = t[t.subset == "all"]
+    # slope is more negative for specific domains: rho is negative
+    assert a.spearman_rho.iloc[0] < -0.5
+
+
+def test_skip_without_rows(tmp_path):
+    (tmp_path / "r").mkdir()
+    (tmp_path / "r" / "x.jsonl").write_text("")
+    st = run_all.main(["--results", str(tmp_path / "r"), "--out", str(tmp_path / "o")])
+    assert set(st.values()) == {"skipped"}
+    assert (tmp_path / "o" / "SUMMARY.md").exists()
