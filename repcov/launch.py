@@ -121,7 +121,7 @@ def other_grid_running(plan: dict, quiet: float = 120.0, max_wait: float = 600.0
 
 
 def launch(plan: dict, device=None, every: float = 600.0, poll: float = 1.0, log=print,
-           quiet: float = 120.0) -> int:
+           quiet: float = 120.0, min_age: float = 600.0) -> int:
     procs, files = {}, []
     if quiet > 0 and other_grid_running(plan, quiet=quiet, log=log):
         log("STOP: another grid still runs (its logs keep changing). Close its window, then start again.")
@@ -130,19 +130,39 @@ def launch(plan: dict, device=None, every: float = 600.0, poll: float = 1.0, log
         n = run.move_superseded_ft(s["out"])
         if n:
             log(f"moved {n} fine-tune rows of an old rule from {s['out']} to results/superseded/")
+    def start(s):
+        Path(s["out"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(s["log"]).parent.mkdir(parents=True, exist_ok=True)
+        f = open(s["log"], "a", encoding="utf-8")
+        files.append(f)
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", **{k: str(v) for k, v in s["env"].items()}}
+        procs[s["name"]] = subprocess.Popen(command(plan, s, device), stdout=f,
+                                            stderr=subprocess.STDOUT, env=env, cwd=str(ROOT))
+        started[s["name"]] = time.time()
+
+    started, closed = {}, set()
     try:
         for s in plan["streams"]:
-            Path(s["out"]).parent.mkdir(parents=True, exist_ok=True)
-            Path(s["log"]).parent.mkdir(parents=True, exist_ok=True)
-            f = open(s["log"], "a", encoding="utf-8")
-            files.append(f)
-            env = {**os.environ, "PYTHONUNBUFFERED": "1", **{k: str(v) for k, v in s["env"].items()}}
-            procs[s["name"]] = subprocess.Popen(command(plan, s, device), stdout=f,
-                                                stderr=subprocess.STDOUT, env=env, cwd=str(ROOT))
+            start(s)
             log(f"started stream {s['name']} (pid {procs[s['name']].pid}), log: {s['log']}")
         last = time.time()
-        while any(p.poll() is None for p in procs.values()):
+        while True:
             time.sleep(poll)
+            # A stream with max_hours stops after that time. If it still has runs to do, it continues
+            # in a fresh process: a long-running process gets slow (seen in the BPE block).
+            for s in plan["streams"]:
+                name = s["name"]
+                if name in closed or procs[name].poll() is None:
+                    continue
+                closed.add(name)
+                if procs[name].returncode == 0 and s.get("max_hours") and time.time() - started[name] >= min_age:
+                    st = stream_status(plan, s)
+                    if st["total"] - st["done"] - st["errors"] > 0:
+                        start(s)
+                        closed.discard(name)
+                        log(f"restarted stream {name} in a fresh process (pid {procs[name].pid})")
+            if all(p.poll() is not None for p in procs.values()):
+                break
             if time.time() - last >= every:
                 last = time.time()
                 for s in plan["streams"]:

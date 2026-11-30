@@ -100,3 +100,15 @@ def test_other_grid_running(toy_root, tmp_path):
     t0 = time.time()
     assert launch.other_grid_running(plan, quiet=1.5, max_wait=10, log=lambda m: None) is False
     assert time.time() - t0 < 5
+
+
+def test_launch_restarts_stream_after_max_hours(toy_root, tmp_path):
+    """A stream with max_hours stops after each run here; the launcher starts it again until all runs are done."""
+    plan = make_plan(tmp_path, toy_root)
+    for s in plan["streams"]:
+        s["max_hours"] = 1e-9
+    msgs = []
+    assert launch.launch(plan, every=60, poll=0.2, log=msgs.append, quiet=0, min_age=0) == 0
+    st = {s["name"]: launch.stream_status(plan, s) for s in plan["streams"]}
+    assert all(v["done"] == v["total"] for v in st.values())
+    assert any("restarted stream" in m for m in msgs)

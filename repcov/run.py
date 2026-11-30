@@ -819,7 +819,7 @@ def run_grid(grid, out_path, datasets=None, device="auto", max_hours=None, root=
     spent_est = spent_real = 0.0
     n_ok = n_err = 0
     for i, (name, cfg, corr) in enumerate(todo):
-        if max_hours is not None and (time.time() - t_start) / 3600 >= max_hours:
+        if max_hours is not None and n_ok + n_err > 0 and (time.time() - t_start) / 3600 >= max_hours:
             log(f"Stopped: --max-hours {max_hours} reached.")
             break
         key = run_key(cfg)

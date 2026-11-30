@@ -12,6 +12,8 @@ streams:
     device: cuda
     blocks: [E1_pool, E4_core, E4_heads, E4_unk, E3_cnn, B1_bpe, E2_subword_pool, I2_vocab_cap]
     env: {OMP_NUM_THREADS: "6"}
+    # A fresh process every 2 hours: after a day, one process ran the BPE block 10 to 30 times slower.
+    max_hours: 2
   - name: cpu_sparse
     device: cpu
     blocks: [S_sparse]
