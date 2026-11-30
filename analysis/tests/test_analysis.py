@@ -23,7 +23,33 @@ def out(tmp_path_factory):
 
 def test_all_parts_done(out):
     o, status = out
-    assert set(status.values()) == {"done"}, status
+    grid = {k: v for k, v in status.items() if not k.startswith("8 ")}  # part 8 needs a timing file
+    assert set(grid.values()) == {"done"}, status
+    assert status["8 timing benchmark"] == "skipped"
+
+
+def test_timing_session_factor(tmp_path):
+    """Session-1 rows are scaled to the session-2 level by the median ratio of the pairs."""
+    import json as _json
+    from analysis import timing
+    (tmp_path / "timing").mkdir()
+    rows = []
+    for ds in ("a", "b", "c"):
+        for sess, ts in ((1, "2026-11-28T01:00:00+00:00"), (2, "2026-11-28T03:00:00+00:00")):
+            base = 100.0 if sess == 1 else 90.0
+            rows.append(dict(dataset=ds, rep="word", model="pool", handling="zero", seed=0, status="ok",
+                             timestamp=ts, macro_f1=0.8, train_wall_s=base, train_s_per_epoch=base / 10,
+                             train_gpu_energy_above_idle_J=base * 10, infer_wall_s=1.0, infer_docs_per_s=1000.0,
+                             infer_gpu_energy_above_idle_J=5.0, latency_ms_p50=1.0, latency_ms_p95=2.0,
+                             peak_vram_mb=100.0))
+    (tmp_path / "timing" / "t.jsonl").write_text("".join(_json.dumps(r) + "\n" for r in rows))
+    out = tmp_path / "out"
+    out.mkdir()
+    lines = timing.run(str(tmp_path), str(out))
+    f = pd.read_csv(out / "timing_session_factors.csv").set_index("metric")
+    assert abs(f.loc["train_wall_s", "factor"] - 0.9) < 1e-9
+    s = pd.read_csv(out / "timing_summary.csv")
+    assert abs(s.train_s.iloc[0] - 90.0) < 1e-9 and "session 1: 3" in lines[0]
 
 
 def test_outputs_written(out):

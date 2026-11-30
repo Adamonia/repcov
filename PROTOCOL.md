@@ -119,3 +119,4 @@ The timing and energy benchmark (repcov/bench.py, configs/bench_pc.yaml) is run 
 9. The seeds 0, 1 and 2 are run. Every repetition is one row, and medians are taken in the analysis.
 10. macro-F1 (on the test subset), the number of parameters, the peak VRAM and the peak RAM are recorded.
 11. The benchmark is resumable. Rows that are already in the output file are skipped, and rows are appended atomically.
+- Run log: the benchmark ran in two sessions. 81 repetitions ran on 27-28 Nov 2026 until an unplanned power-off at 02:57. The other 51 ran after a restart at 03:00 in a new process, with new warm-up runs. The same rules applied in both sessions. The second session was about 10 % faster. Session-1 values are scaled by one factor per metric: the median ratio of session 2 to session 1 over the (dataset, setup) pairs measured in both sessions (analysis/timing.py, timing_session_factors.csv). The raw values are kept in the result rows.
