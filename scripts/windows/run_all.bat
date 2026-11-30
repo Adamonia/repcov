@@ -1,5 +1,5 @@
 @echo off
-rem Runs all steps in order: 00 setup, 10 data, 20 GPU grid, 30 analysis.
+rem Runs all steps in order: 00 setup, 10 data, 20 GPU grid, 30 analysis, 40 timing benchmark.
 rem Paste into cmd:  cd /d "<project folder>" && scripts\windows\run_all.bat
 rem Logs go to the logs folder. Run it again after a stop or Ctrl+C: finished work is skipped.
 setlocal EnableExtensions
@@ -25,6 +25,9 @@ call :run_step 20_gpu_grid 20_gpu_grid.bat
 if errorlevel 1 goto :stopped
 
 call :run_step 30_analysis 30_analysis.bat
+if errorlevel 1 goto :stopped
+
+call :run_step 40_timing 40_timing.bat
 if errorlevel 1 goto :stopped
 
 call :stamp "All steps finished OK."

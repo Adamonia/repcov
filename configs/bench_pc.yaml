@@ -1,0 +1,21 @@
+# Timing and energy benchmark plan (see the docstring of repcov/bench.py for the fairness rules).
+# Run it AFTER the grid, alone, on an idle PC. Learning rates are the grid defaults (run.DEFAULT_LR).
+datasets: [r8, ag_news, lex_ledgar, so20]
+seeds: [0, 1, 2]
+threads: 8
+train_frac: 1.0
+infer_docs: 2000
+latency_docs: 200
+quick_configs: [tfidf_word_lr, word_pool_zero, bpe8000_transformer_h4]
+configs:
+  - {name: tfidf_word_lr, rep: tfidf_word, model: lr}
+  - {name: tfidf_char_lr, rep: tfidf_char, model: lr}
+  - {name: counts_word_nb, rep: counts_word, model: nb}
+  - {name: word_pool_zero, rep: word, model: pool, handling: zero, emb_init_std: 0.02}
+  - {name: word_cnn_zero, rep: word, model: cnn, handling: zero, emb_init_std: 0.02}
+  - {name: word_transformer_h4_zero, rep: word, model: transformer, heads: 4, handling: zero, emb_init_std: 0.02}
+  - {name: bpe8000_transformer_h4, rep: bpe, model: transformer, heads: 4, bpe_vocab: 8000}
+  - {name: word_subword_pool, rep: word_subword, model: pool}
+  - {name: roberta_base_finetune, rep: FacebookAI/roberta-base, model: finetune}
+  - {name: bge_base_frozen_lr, rep: BAAI/bge-base-en-v1.5, model: frozen_lr}
+  - {name: qwen3_0_6b_frozen_lr, rep: Qwen/Qwen3-Embedding-0.6B, model: frozen_lr}

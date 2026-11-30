@@ -25,6 +25,7 @@ Keep the window open. Output goes to `logs\`; the window only shows the step nam
 | 10 data | Builds 9 datasets from GitHub sources, converts 13 Hugging Face datasets, downloads 13 models | 20 to 40 min |
 | 20 grid | 3 parallel streams: gpu_scratch, gpu_pretrained, cpu_sparse | phase 1 about 13 h, all about 33 h |
 | 30 analysis | Tables and figures from all results | about 5 min |
+| 40 timing | Fair timing and energy benchmark: 4 datasets, 11 models, 3 seeds, alone on the idle PC (PROTOCOL.md, section 10) | about 3 to 5 h |
 
 The grid times are estimates from a timing table, not yet measured on your PC.
 They can be off by a factor of 2. The logs show a live ETA per stream.

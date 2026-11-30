@@ -102,3 +102,19 @@ A run is skipped when its run_key is already in the output file.
 - Record every failed run with the error text; do not drop failures silently.
 - Report all runs, including negative results.
 - Superseded fine-tune rows (rule v1, 3 epochs) are kept in results/superseded/ and are excluded from all analyses.
+
+## 10. Timing benchmark
+
+The timing and energy benchmark (repcov/bench.py, configs/bench_pc.yaml) is run after the grid, alone, on an idle PC. The rules are listed here.
+
+1. One process runs all measurements one after the other. At the start, the GPU utilisation must be below 10 % for 5 s (NVML). Otherwise the run waits (up to 10 min) and a warning is recorded.
+2. The thread count is fixed for all model families: torch.set_num_threads(8). The OMP, MKL and OPENBLAS thread counts (8) are set by the .bat file.
+3. An untimed warm-up is run once per (dataset, family) before the timed repetitions. The load time of a HF model is measured, but it is reported separately (model_load_s) and is not part of the train time.
+4. The train time runs from the raw training texts to a fitted model. Tokenisation, vectorisation, vocabulary and BPE training, and embedding computation are included (frozen models: embeddings are computed fresh, the cache is off). Disk loading, coverage metrics and corruption variants are excluded. The early-stopping rules of the grid are used. The epochs run and the time per epoch are reported.
+5. Inference runs from raw test texts to labels on the same fixed test subset for every model (the first 2000 test documents after a seeded shuffle, fewer if the test set is smaller). The batch size is 64 (sparse models: one matrix). Latency is measured with 200 single-document predictions, and p50 and p95 are reported.
+6. torch.cuda.synchronize() is called before every timestamp on CUDA.
+7. GPU energy is taken from the NVML total-energy counter (start and end of the train phase and of the inference phase). The GPU idle power is measured for 10 s at the start, and the energy above idle is reported. CPU energy is not measured on Windows. The process CPU time is reported instead. If NVML is missing, the energy fields are null.
+8. The run order is randomised with a fixed seed. GPU temperature and SM clock are recorded at the start and at the end of every run.
+9. The seeds 0, 1 and 2 are run. Every repetition is one row, and medians are taken in the analysis.
+10. macro-F1 (on the test subset), the number of parameters, the peak VRAM and the peak RAM are recorded.
+11. The benchmark is resumable. Rows that are already in the output file are skipped, and rows are appended atomically.

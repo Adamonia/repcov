@@ -42,3 +42,25 @@ def toy_root(tmp_path_factory):
     root = tmp_path_factory.mktemp("processed")
     write_dataset(root)
     return root
+
+
+@pytest.fixture(scope="module")
+def tiny_dir(toy_root, tmp_path_factory):
+    pytest.importorskip("transformers")
+    from tokenizers import BertWordPieceTokenizer
+    from transformers import BertConfig, BertModel, BertTokenizerFast
+    d = tmp_path_factory.mktemp("tiny_bert")
+    from repcov.data import load_dataset
+    ds = load_dataset("toy", toy_root)
+    texts = [x["text"] for x in ds["train"]]
+    wp = BertWordPieceTokenizer(lowercase=True)
+    wp.train_from_iterator(texts, vocab_size=300, min_frequency=1, show_progress=False)
+    wp.save_model(str(d))  # writes vocab.txt
+    tok = BertTokenizerFast(vocab_file=str(d / "vocab.txt"), do_lower_case=True)
+    tok.save_pretrained(d)
+    cfg = BertConfig(vocab_size=tok.vocab_size, hidden_size=32, num_hidden_layers=1,
+                     num_attention_heads=2, intermediate_size=64, max_position_embeddings=300)
+    BertModel(cfg).save_pretrained(d)
+    return d
+
+

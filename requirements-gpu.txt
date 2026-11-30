@@ -14,3 +14,4 @@ pytest
 datasets
 matplotlib
 scikit-posthocs
+nvidia-ml-py
