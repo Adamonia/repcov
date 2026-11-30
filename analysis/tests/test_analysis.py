@@ -93,3 +93,22 @@ def test_skip_without_rows(tmp_path):
     st = run_all.main(["--results", str(tmp_path / "r"), "--out", str(tmp_path / "o")])
     assert set(st.values()) == {"skipped"}
     assert (tmp_path / "o" / "SUMMARY.md").exists()
+
+
+def test_corruption_slope_flat_axis_left_out():
+    """BPE: corruption does not move under5_rate, so the run is left out there and counted on fertility."""
+    from analysis.dose_response import corruption_slope_table
+    rows = []
+    for k in range(3):
+        for rho, f1 in ((0.0, 0.80), (0.1, 0.75), (0.2, 0.70)):
+            rows.append(dict(run_key="w%d" % k, dataset="d", rep_family="scratch", handling="zero",
+                             emb_init_std=1.0, corruption=rho, macro_f1=f1 - 0.01 * k,
+                             under5_rate=0.05 + rho * 0.75, random_mass=0.0, fertility=1.0))
+            rows.append(dict(run_key="b%d" % k, dataset="d", rep_family="bpe", handling=None,
+                             emb_init_std=1.0, corruption=rho, macro_f1=f1 - 0.02 * k,
+                             under5_rate=0.0001 + rho * 0.001, random_mass=0.0, fertility=1.2 + rho * 4.5))
+    t = corruption_slope_table(pd.DataFrame(rows), n_boot=200)
+    u = t[t.x == "under5_rate"]
+    assert set(u.rep_family) == {"scratch"} and (u.slope < 0).all()
+    f = t[t.x == "fertility"]
+    assert set(f.rep_family) == {"bpe"} and (f.slope < 0).all()

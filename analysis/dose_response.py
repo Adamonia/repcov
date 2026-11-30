@@ -1,4 +1,10 @@
-"""Part 1: dose-response of macro-F1 against under5_rate and random_mass."""
+"""Part 1: dose-response of macro-F1 against under5_rate, random_mass and fertility.
+
+BPE has no unseen units: a pseudo-word is cut into known pieces, so corruption does not move
+under5_rate (median change 0.0002 at rho 0.2). For subword models the corruption shows as more
+pieces per word, so fertility is their coverage axis: BPE runs are counted on fertility only.
+Any other run is left out of a slope when its axis changes less than MIN_DX over the corruption
+levels (a slope over a flat axis has no meaning)."""
 import numpy as np
 import pandas as pd
 
@@ -6,6 +12,7 @@ from .common import (Skip, ols_slope, plt, save_fig,
                      save_table, style)
 
 MIN_ROWS = 8
+MIN_DX = {"under5_rate": 0.005, "random_mass": 0.005, "fertility": 0.01}
 
 
 def within_slope_boot(g, xname, n_boot=2000, seed=12345):
@@ -46,11 +53,15 @@ def corruption_slope_table(df, n_boot=2000):
     on coverage across the corruption levels. Mean over runs, bootstrap over runs.
     Data size cannot confound this, because the model is the same."""
     rows = []
-    for xname in ["under5_rate", "random_mass"]:
+    for xname in ["under5_rate", "random_mass", "fertility"]:
+        if xname not in df:
+            continue
         d = df.dropna(subset=[xname, "macro_f1"])
+        if xname == "under5_rate":
+            d = d[d.rep_family != "bpe"]  # BPE: the coverage axis is fertility
         rs = []
         for rid, g in d.groupby("run_key"):
-            if g["corruption"].nunique() < 2 or g[xname].std() < 1e-9:
+            if g["corruption"].nunique() < 2 or g[xname].max() - g[xname].min() < MIN_DX[xname]:
                 continue
             xc = g[xname] - g[xname].mean()
             s = float((xc * (g["macro_f1"] - g["macro_f1"].mean())).sum() / (xc ** 2).sum())
@@ -214,9 +225,17 @@ def run(df, out):
                    "model). Mean over runs, 95 % bootstrap CI over runs")
         u = ct[ct.x == "under5_rate"]
         lines.append("PRIMARY (corruption-only, within run): %d cells on under5_rate, "
-                     "%d with CI fully below 0." % (len(u), (u.ci_high < 0).sum()))
+                     "%d with CI fully below 0. BPE runs are on the fertility axis; other runs whose "
+                     "under5_rate moves less than %.3f are left out." % (len(u), (u.ci_high < 0).sum(), MIN_DX["under5_rate"]))
         for fam, v in _med(u).items():
             lines.append("  median corruption-only under5 slope, %s: %.3f" % (fam, v))
+        f = ct[ct.x == "fertility"]
+        if len(f):
+            lines.append("Corruption-only slope on fertility (pieces per word, the coverage axis of "
+                         "subword models): %d cells, %d with CI fully below 0."
+                         % (len(f), (f.ci_high < 0).sum()))
+            for fam, v in _med(f).items():
+                lines.append("  median corruption-only fertility slope, %s: %.3f" % (fam, v))
         r = ct[(ct.x == "random_mass") & (ct.handling == "random_rows")]
         if len(r):
             lines.append("  median corruption-only random_mass slope, random_rows: %.3f"

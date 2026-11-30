@@ -88,6 +88,7 @@ A run is skipped when its run_key is already in the output file.
 ## 8. Analysis
 
 1. Dose-response per dataset and representation family: macro-F1 vs u5 (and random_mass) over I1-I3. Report slopes with 95 % bootstrap CI.
+   Added 28 Nov 2026, after the first analysis of the full grid: corruption does not move u5 for BPE (median change 0.0002 at rho 0.2), because a pseudo-word is cut into known pieces. BPE is therefore analysed on fertility (pieces per word), in line with H2. Fertility slopes are also reported for the pretrained and frozen families. A run is left out of a slope when its axis moves less than 0.005 (u5) or 0.01 (fertility) over the corruption levels.
 2. Mixed-effects model (statsmodels MixedLM): dF1 ~ u5 * handling + rep_family + (1 + u5 | dataset). dF1 = macro-F1 minus the dataset reference (S1, f=1, rho=0, mean over seeds).
 3. Ranks across datasets: Friedman test + Nemenyi post-hoc, critical-difference diagram (Demsar, JMLR 7, 2006), plus pairwise Wilcoxon signed-rank tests with Holm correction (Benavoli et al. 2016).
 4. Heads: gain(zero or unk_trained vs random_rows) vs log2(heads), with seed-level CIs.
