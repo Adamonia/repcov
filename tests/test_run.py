@@ -178,6 +178,27 @@ def test_ft_rule_matches_analysis():
     assert ac.FT_RULE == run.FT_RULE
 
 
+def test_weights_saved_and_recorded(tmp_path, monkeypatch):
+    """A scratch run saves its weights and the result rows record the folder."""
+    import json as _json
+    from repcov import weights
+    monkeypatch.setenv("REPCOV_WEIGHTS", str(tmp_path / "w"))
+    monkeypatch.setenv("REPCOV_WEIGHTS_MIN_FREE_GB", "0")
+    monkeypatch.setenv("REPCOV_SAVE_WEIGHTS", "1")
+    d = weights._save({"dataset": "toy"}, "k1", "test", lambda p: (p / "a.bin").write_bytes(b"x" * 10))
+    assert d["weights_path"].endswith("k1") and (tmp_path / "w" / "toy" / "k1" / "run.json").exists()
+    assert _json.loads((tmp_path / "w" / "toy" / "k1" / "run.json").read_text())["kind"] == "test"
+    monkeypatch.setenv("REPCOV_SAVE_WEIGHTS", "0")
+    assert weights._save({"dataset": "toy"}, "k2", "test", lambda p: None) == {}
+    monkeypatch.setenv("REPCOV_SAVE_WEIGHTS", "1")
+    monkeypatch.setenv("REPCOV_WEIGHTS_MIN_FREE_GB", "1e12")
+    assert weights._save({"dataset": "toy"}, "k3", "test", lambda p: None) == {}
+    def boom(p):
+        raise RuntimeError("disk")
+    monkeypatch.setenv("REPCOV_WEIGHTS_MIN_FREE_GB", "0")
+    assert weights._save({"dataset": "toy"}, "k4", "test", boom) == {}
+
+
 def test_move_superseded_ft(tmp_path):
     import json as _json
     p = tmp_path / "runs.jsonl"

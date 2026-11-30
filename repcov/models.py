@@ -68,6 +68,7 @@ def fit_sparse(kind: str, train_texts, y_train, dev_texts, y_dev) -> dict:
         train_hash=sparse_train_hash(kind, train_texts, cv.get_feature_names_out()),
         best_param=param,
         best_dev_f1=best[0],
+        objects=dict(vectorizer=cv, tfidf=tt, clf=clf),
     )
 
 

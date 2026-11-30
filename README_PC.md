@@ -52,6 +52,7 @@ results so far at any time (the grid keeps running):
 - `results\cloud\`: optional CPU pilot runs. They are kept apart, so the main analysis uses only PC runs. Analyse them alone with `python -m analysis.run_all --results results\cloud\ --out analysis\out_cloud\`.
 - `analysis\out\`: tables, figures and `SUMMARY.md`.
 - `logs\`: one log per step and per stream.
+- `%LOCALAPPDATA%\repcov\weights\<dataset>\<run_key>\`: the weights of every trained model (local disk, not OneDrive), for weight-space experiments. Torch models: `model.safetensors` (float16); fine-tunes: Hugging Face `save_pretrained` folder; sparse and frozen models: `model.joblib`. Every folder has `run.json` (config, architecture, metrics); word models also have `vocab.json` and `rows.npz` (per row: train count, trained, random). The column `weights_path` in the results rows points to the folder. Expected size: about 80 to 100 GB. Saving stops (the runs continue) when less than 50 GB is free. Set `REPCOV_WEIGHTS` to use another folder or drive.
 - `results\superseded\`: fine-tune rows of rule v1 (fixed 3 epochs). They are not used in the analysis.
 - `data\processed\HF_FAILED.md`, `HF_MODELS_FAILED.md`: downloads or conversions that failed.
 

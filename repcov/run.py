@@ -51,7 +51,8 @@ SCHEMA_FIELDS = [
     "infer_time_s",
     "n_params", "n_params_trainable_seen", "peak_mem_mb", "device", "best_epoch", "epochs_run", "oov_rate", "under5_rate",
     "under20_rate", "type_oov_rate", "random_mass", "fertility", "cont_word_rate", "trunc_rate",
-    "jsd_train_test", "domain_specificity", "zipf_alpha", "ft_rule", "code_version", "timestamp",
+    "jsd_train_test", "domain_specificity", "zipf_alpha", "ft_rule", "weights_path", "weights_mb",
+    "code_version", "timestamp",
     "config_json", "status", "error"]
 FAMILY = {"lr": "sparse", "nb": "sparse", "pool": "scratch", "cnn": "scratch",
           "transformer": "scratch", "finetune": "pretrained", "frozen_lr": "frozen"}
@@ -346,6 +347,7 @@ def load_ctx(name: str, root=None) -> dict:
     l2i = label_index(ds)
     return dict(
         name=name, ds=ds, meta=ds["meta"], n_classes=len(l2i),
+        labels=[lab for lab, _ in sorted(l2i.items(), key=lambda kv: kv[1])],
         texts={s: [d["text"] for d in ds[s]] for s in ("train", "dev", "test")},
         y={s: np.array([l2i[d["label"]] for d in ds[s]]) for s in ("train", "dev", "test")},
         cache={},
@@ -418,9 +420,13 @@ def run_sparse(cfg, ctx, idx, corr):
         f1, acc = score(ctx["y"]["test"], pred)
         c = cov.sparse_coverage(fit["train_hash"], sparse_var(ctx, kind, rho, seed))
         results.append(dict(rho=rho, macro_f1=f1, accuracy=acc, infer_time_s=infer, coverage=c))
+    from . import weights
+    saved = weights.save_sklearn(cfg, run_key(cfg), "sparse", fit["objects"],
+                         metrics=dict(best_dev_f1=fit["best_dev_f1"], best_param=fit["best_param"],
+                                      n_train=len(idx), labels=ctx.get("labels")))
     info = dict(train_time_s=train_time, n_params=fit["n_params"], peak_mem_mb=mem["peak_mem_mb"],
                 n_params_trainable_seen=fit["n_params"], best_dev_f1=fit["best_dev_f1"],
-                best_epoch=None, epochs_run=None, device="cpu")
+                best_epoch=None, epochs_run=None, device="cpu", **saved)
     return info, results
 
 
@@ -455,6 +461,14 @@ def run_word(cfg, ctx, idx, corr, device):
                       vocab=vocab, max_epochs=epochs_for(cfg["model"], len(idx)), device=device, seed=seed,
                       lr=cfg["lr"], patience=PATIENCE)
     train_counter = count_tokens(tr_tok)
+    from . import weights
+    saved = weights.save_word_model(
+        cfg, run_key(cfg), model, vocab, train_counter,
+        arch=dict(model=cfg["model"], n_rows=vocab.n_rows, n_classes=ctx["n_classes"], heads=cfg["heads"],
+                  layers=cfg["layers"] or 2, max_len=MAX_LEN, subword=(h == "subword_compose"),
+                  emb_init_std=cfg["emb_init_std"], labels=ctx.get("labels")),
+        metrics=dict(best_dev_f1=fit.get("best_dev_f1"), best_epoch=fit.get("best_epoch"),
+                     epochs_run=fit.get("epochs_run"), n_train=len(idx)))
 
     def encode_variant(m, rho):
         var = word_var(ctx, rho, seed)
@@ -477,7 +491,7 @@ def run_word(cfg, ctx, idx, corr, device):
         buckets = np.unique(np.concatenate([word_buckets(vocab, w) for w in vocab.stoi] or [np.zeros(0, int)]))
         n_seen += len(buckets) * d
     info = dict(fit, n_params=count_params(model), device=device,
-                n_params_trainable_seen=n_seen + count_nonembedding(model))
+                n_params_trainable_seen=n_seen + count_nonembedding(model), **saved)
     return info, results
 
 
@@ -496,6 +510,14 @@ def run_bpe(cfg, ctx, idx, corr, device):
     fit = fit_scratch(model, train_ids, ctx["y"]["train"][idx], dev_ids, ctx["y"]["dev"],
                       max_epochs=epochs_for(cfg["model"], len(idx)), device=device, seed=seed,
                       lr=cfg["lr"], patience=PATIENCE)
+    from . import weights
+    saved = weights.save_bpe_model(
+        cfg, run_key(cfg), model, tok,
+        arch=dict(model=cfg["model"], n_rows=tok.get_vocab_size() + 1, n_classes=ctx["n_classes"],
+                  heads=cfg["heads"], layers=cfg["layers"] or 2, max_len=MAX_LEN,
+                  emb_init_std=cfg["emb_init_std"], labels=ctx.get("labels")),
+        metrics=dict(best_dev_f1=fit.get("best_dev_f1"), best_epoch=fit.get("best_epoch"),
+                     epochs_run=fit.get("epochs_run"), n_train=len(idx)))
     train_counter = cov.subword_variant(fn, tr_texts, MAX_LEN)["counter"]
 
     def encode_variant(m, rho):
@@ -507,7 +529,7 @@ def run_bpe(cfg, ctx, idx, corr, device):
     results = _eval_scratch(cfg, ctx, corr, model, device, encode_variant)
     n_seen = len({i for ids in train_ids for i in ids}) * model.emb.weight.shape[1]
     return dict(fit, n_params=count_params(model), device=device,
-                n_params_trainable_seen=n_seen + count_nonembedding(model)), results
+                n_params_trainable_seen=n_seen + count_nonembedding(model), **saved), results
 
 
 def run_finetune(cfg, ctx, idx, corr, device):
@@ -530,12 +552,18 @@ def run_finetune(cfg, ctx, idx, corr, device):
         f1, acc = score(ctx["y"]["test"], pred)
         c = cov.unit_coverage(train_counter, cov.subword_variant(fn, texts, MAX_LEN), scratch=False)
         results.append(dict(rho=rho, macro_f1=f1, accuracy=acc, infer_time_s=infer, coverage=c))
+    from . import weights
+    saved = weights.save_hf_model(cfg, run_key(cfg), model, tok,
+                          metrics=dict(best_dev_f1=fit.get("best_dev_f1"), best_epoch=fit.get("best_epoch"),
+                                       epochs_run=fit.get("epochs_run"), n_train=len(idx),
+                                       labels=ctx.get("labels"),
+                                       test_macro_f1={str(r["rho"]): r["macro_f1"] for r in results}))
     del model
     gc.collect()
     import torch
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
-    return dict(fit, device=device, n_params_trainable_seen=fit["n_params"]), results
+    return dict(fit, device=device, n_params_trainable_seen=fit["n_params"], **saved), results
 
 
 def run_frozen(cfg, ctx, idx, corr, device):
@@ -595,6 +623,10 @@ def run_frozen(cfg, ctx, idx, corr, device):
         f1, acc = score(ctx["y"]["test"], pred)
         c = cov.unit_coverage(train_counter, cov.subword_variant(fn, texts, MAX_LEN), scratch=False)
         results.append(dict(rho=rho, macro_f1=f1, accuracy=acc, infer_time_s=infer, coverage=c))
+    from . import weights
+    saved = weights.save_sklearn(cfg, run_key(cfg), "frozen_lr", dict(clf=clf),
+                         metrics=dict(best_dev_f1=dev_f1, n_train=len(idx), labels=ctx.get("labels")),
+                         extra=dict(encoder=mid, prefix=prefix, max_len=MAX_LEN))
     info = embcache.read_info(name, mid)
     n_enc = info.get("n_params")
     if n_enc is None:
@@ -606,7 +638,7 @@ def run_frozen(cfg, ctx, idx, corr, device):
     pk = max(mem["peak_mem_mb"] or 0.0, info.get("peak_mem_mb", 0.0)) or None
     info = dict(train_time_s=train_time, n_params=int(n_params), peak_mem_mb=pk,
                 n_params_trainable_seen=int(n_params), best_dev_f1=dev_f1,
-                best_epoch=None, epochs_run=None, device=device)
+                best_epoch=None, epochs_run=None, device=device, **saved)
     return info, results
 
 
@@ -697,7 +729,8 @@ def result_rows(cfg, ctx, key, n_used, zipf, out):
                    infer_time_s=r["infer_time_s"], domain_specificity=dataset_specificity(ctx),
                    zipf_alpha=zipf, status="ok", dev_macro_f1=info.get("best_dev_f1"),
                    **{k: info.get(k) for k in ("train_time_s", "n_params", "n_params_trainable_seen", "peak_mem_mb",
-                                               "device", "best_epoch", "epochs_run")})
+                                               "device", "best_epoch", "epochs_run",
+                                               "weights_path", "weights_mb")})
         rows.append(row)
     return rows
 
