@@ -11,6 +11,8 @@ import json
 
 import numpy as np
 
+from .common import FT_RULE
+
 TRUE_HEAD_PENALTY = 0.8   # penalty per unit random_mass at 1 head
 TRUE_HEAD_DECAY = 0.2     # relative drop per doubling of heads
 
@@ -94,6 +96,7 @@ def make_rows(n_datasets=6, seeds=(0, 1, 2), fracs=(0.1, 0.25, 0.5, 1.0),
                             cont_word_rate=0.1 + 0.3 * (1 - mult) * spec,
                             trunc_rate=0.05, jsd_train_test=0.1 + 0.2 * spec,
                             domain_specificity=spec, zipf_alpha=zipf,
+                            ft_rule=FT_RULE if model == "finetune" else None,
                             code_version="synthetic", timestamp="2026-01-01T00:00:00",
                             config_json=json.dumps(cfg)))
     # Failed rows. The analysis must count and drop them.

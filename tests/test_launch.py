@@ -47,7 +47,7 @@ def test_launch_status_and_resume(toy_root, tmp_path):
     assert [(x["done"], x["total"]) for x in st0] == [(0, 2), (0, 3)]
     msgs = []
     t0 = time.time()
-    assert launch.launch(plan, every=1.0, poll=0.2, log=msgs.append) == 0
+    assert launch.launch(plan, every=1.0, poll=0.2, log=msgs.append, quiet=0) == 0
     assert time.time() - t0 < 50
     assert [launch.stream_status(plan, s)["done"] for s in plan["streams"]] == [2, 3]
     assert len(rows(tmp_path / "sp.jsonl")) == 4 and len(rows(tmp_path / "nn.jsonl")) == 6
@@ -55,7 +55,7 @@ def test_launch_status_and_resume(toy_root, tmp_path):
     assert any("3/3 runs done" in m for m in msgs)
     assert (tmp_path / "logs" / "nn.log").is_file()
     # restart: everything is done, no new rows
-    assert launch.launch(plan, every=1.0, poll=0.2, log=lambda m: None) == 0
+    assert launch.launch(plan, every=1.0, poll=0.2, log=lambda m: None, quiet=0) == 0
     assert len(rows(tmp_path / "nn.jsonl")) == 6
     assert launch.main(["--plan", str(tmp_path / "plan.yaml"), "--status"]) == 0
 
@@ -63,7 +63,7 @@ def test_launch_status_and_resume(toy_root, tmp_path):
 @pytest.mark.skipif(torch.cuda.is_available(), reason="needs a box without CUDA")
 def test_failed_stream_gives_nonzero(toy_root, tmp_path):
     plan = make_plan(tmp_path, toy_root, devices=("cpu", "cuda"))
-    assert launch.launch(plan, every=60, poll=0.2, log=lambda m: None) == 1
+    assert launch.launch(plan, every=60, poll=0.2, log=lambda m: None, quiet=0) == 1
     assert len(rows(tmp_path / "sp.jsonl")) == 4  # the other stream still finished
 
 
@@ -88,3 +88,15 @@ def test_plan_list_and_real_plan(toy_root, tmp_path, capsys):
     assert [s["name"] for s in real["streams"]] == ["gpu_pretrained", "gpu_scratch", "cpu_sparse"]
     grid_blocks = {b["name"] for b in real["_grid"]["blocks"]}
     assert grid_blocks == {b for s in real["streams"] for b in s["blocks"]}  # every block is planned
+
+
+def test_other_grid_running(toy_root, tmp_path):
+    plan = make_plan(tmp_path, toy_root)
+    assert launch.other_grid_running(plan, quiet=5, max_wait=0, log=lambda m: None) is False  # no logs yet
+    log = Path(plan["streams"][0]["log"])
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("x", encoding="utf-8")
+    assert launch.other_grid_running(plan, quiet=60, max_wait=0, log=lambda m: None) is True
+    t0 = time.time()
+    assert launch.other_grid_running(plan, quiet=1.5, max_wait=10, log=lambda m: None) is False
+    assert time.time() - t0 < 5

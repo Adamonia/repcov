@@ -42,7 +42,7 @@ Word tokenizer (all word-level parts): lowercase, `re.findall(r"\w+|[^\w\s]", te
 | E3 | word embeddings d=128 | CNN (Kim 2014: widths 3,4,5 x 100 filters, max pool) | random_rows, unk_trained, zero |
 | E4 | word embeddings d=128 | Transformer encoder: 2 layers, d_ff 256, heads in {1,2,4,8}, learned [CLS], learned positions | random_rows, unk_trained, zero |
 | B1 | byte-level BPE trained on the train split, vocab in {1000, 8000, 32000} | pool and Transformer (4 heads) | none (no OOV; rare merges are under-trained) |
-| P1 | pretrained encoders, fine-tuned (PC only): bert-base-uncased, roberta-base, one domain encoder per domain (ids verified in registry) | fine-tune, lr 2e-5, batch 32, max 3 epochs, fp16 | pretrained |
+| P1 | pretrained encoders, fine-tuned (PC only): bert-base-uncased, roberta-base, one domain encoder per domain (ids verified in registry) | fine-tune, lr 2e-5, batch 32, up to 10 epochs with early stopping on dev macro-F1 (patience 2; rule v2 from 25 Nov 2026, after the first PC runs with a fixed 3 epochs showed the best epoch at the last epoch in nearly every run), fp16 | pretrained |
 | P2 | frozen sentence embeddings (PC only): ids verified in registry (for example a Qwen3 embedding model and a BGE/E5 model) | logistic regression on embeddings | pretrained |
 
 Unseen-token handling (word level):
@@ -100,3 +100,4 @@ A run is skipped when its run_key is already in the output file.
 - Model selection on dev only. Test is used once per run.
 - Record every failed run with the error text; do not drop failures silently.
 - Report all runs, including negative results.
+- Superseded fine-tune rows (rule v1, 3 epochs) are kept in results/superseded/ and are excluded from all analyses.

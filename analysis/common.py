@@ -10,6 +10,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+FT_RULE = "v2_max10ep_p2"  # the current fine-tuning rule; must equal repcov.run.FT_RULE
+
 NUM_COLS = [
     "n_train_used", "n_classes", "heads", "layers", "vocab_cap", "bpe_vocab",
     "train_frac", "seed", "emb_init_std", "corruption", "macro_f1", "accuracy",
@@ -95,6 +97,13 @@ def load_results(path):
     info["status_counts"] = df["status"].value_counts().to_dict()
     info["n_not_ok"] = int((df["status"] != "ok").sum())
     df = df[df["status"] == "ok"].copy()
+    # Fine-tune rows of rule v1 (fixed 3 epochs, no ft_rule field) are superseded by rule v2.
+    if "model" in df:
+        ft = df["model"] == "finetune"
+        rule = df["ft_rule"] if "ft_rule" in df else pd.Series(None, index=df.index)
+        old = ft & (rule.fillna("") != FT_RULE)
+        info["n_superseded_ft"] = int(old.sum())
+        df = df[~old].copy()
     for c in NUM_COLS:
         df[c] = pd.to_numeric(df[c], errors="coerce") if c in df else np.nan
     for c in ["dataset", "rep_family", "rep", "model", "handling"]:

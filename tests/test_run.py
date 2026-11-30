@@ -172,3 +172,22 @@ def test_sparse_rows_have_dev_f1_and_raw_jsd(toy_root, tmp_path):
     assert r["dev_macro_f1"] is not None and 0 <= r["jsd_train_test"] <= 1
     assert r["n_params_trainable_seen"] == r["n_params"]
 
+
+def test_ft_rule_matches_analysis():
+    import analysis.common as ac
+    assert ac.FT_RULE == run.FT_RULE
+
+
+def test_move_superseded_ft(tmp_path):
+    import json as _json
+    p = tmp_path / "runs.jsonl"
+    rows = [{"model": "finetune", "run_key": "a"}, {"model": "finetune", "run_key": "b", "ft_rule": run.FT_RULE},
+            {"model": "pool", "run_key": "c"}]
+    p.write_text("".join(_json.dumps(r) + "\n" for r in rows) + "{broken\n", encoding="utf-8")
+    assert run.move_superseded_ft(p) == 1
+    left = p.read_text(encoding="utf-8").splitlines()
+    assert [_json.loads(x)["run_key"] for x in left[:2]] == ["b", "c"] and left[2] == "{broken"
+    sup = (tmp_path / "superseded" / "runs.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [_json.loads(x)["run_key"] for x in sup] == ["a"]
+    assert run.move_superseded_ft(p) == 0
+    assert run.move_superseded_ft(tmp_path / "missing.jsonl") == 0

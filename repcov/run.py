@@ -51,7 +51,7 @@ SCHEMA_FIELDS = [
     "infer_time_s",
     "n_params", "n_params_trainable_seen", "peak_mem_mb", "device", "best_epoch", "epochs_run", "oov_rate", "under5_rate",
     "under20_rate", "type_oov_rate", "random_mass", "fertility", "cont_word_rate", "trunc_rate",
-    "jsd_train_test", "domain_specificity", "zipf_alpha", "code_version", "timestamp",
+    "jsd_train_test", "domain_specificity", "zipf_alpha", "ft_rule", "code_version", "timestamp",
     "config_json", "status", "error"]
 FAMILY = {"lr": "sparse", "nb": "sparse", "pool": "scratch", "cnn": "scratch",
           "transformer": "scratch", "finetune": "pretrained", "frozen_lr": "frozen"}
@@ -103,10 +103,22 @@ def normalize(cfg: dict) -> dict:
     return c
 
 
+# Fine-tuning rule, version 2 (25 Nov 2026): the first PC grid used a fixed 3 epochs and nearly every
+# run had its best dev score in epoch 3 (underfitting, also at f=1.0). Now every fine-tune runs up to
+# FT_MAX_EPOCHS epochs with early stopping on dev macro-F1 (patience FT_PATIENCE); the best epoch is kept.
+FT_RULE = "v2_max10ep_p2"
+FT_MAX_EPOCHS = 10
+FT_PATIENCE = 2
+FT_BATCH = 32
+
+
 def canonical_json(cfg: dict) -> str:
-    """Config plus code version. A version bump changes every run_key (everything reruns)."""
+    """Config plus code version. A version bump changes every run_key (everything reruns).
+    Fine-tune runs also carry FT_RULE, so a change of the fine-tune rule reruns only fine-tunes."""
     d = {k: cfg[k] for k in CONFIG_KEYS}
     d["code_version"] = __version__
+    if cfg.get("model") == "finetune":
+        d["ft_rule"] = FT_RULE
     return json.dumps(d, sort_keys=True, separators=(",", ":"))
 
 
@@ -505,7 +517,8 @@ def run_finetune(cfg, ctx, idx, corr, device):
     tr_texts = [ctx["texts"]["train"][i] for i in idx]
     model, tok = load_hf_classifier(cfg["rep"], ctx["n_classes"])
     fit = fit_hf(model, tok, tr_texts, ctx["y"]["train"][idx], ctx["texts"]["dev"],
-                 ctx["y"]["dev"], device=device, seed=seed, max_len=MAX_LEN)
+                 ctx["y"]["dev"], device=device, seed=seed, max_len=MAX_LEN,
+                 batch_size=FT_BATCH, max_epochs=FT_MAX_EPOCHS, patience=FT_PATIENCE)
     fn = cov.hf_encode_fn(tok)
     train_counter = cov.subword_variant(fn, tr_texts, MAX_LEN)["counter"]
     results = []
@@ -619,6 +632,47 @@ def execute(cfg, ctx, corr, device):
 
 # ------------------------------------------------------------------ rows and output
 
+def move_superseded_ft(path) -> int:
+    """Move fine-tune rows of an old fine-tuning rule (rule v1 rows have no ft_rule) from a results file
+    to results/superseded/<same name>. The launcher calls it before it starts the streams, when no other
+    process writes the file. Returns the number of moved rows. Errors only print a warning: the analysis
+    also drops these rows."""
+    p = Path(path)
+    if not p.exists():
+        return 0
+    try:
+        keep, old = [], []
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except ValueError:
+                keep.append(line)  # a broken line stays; the loaders skip it
+                continue
+            (old if r.get("model") == "finetune" and r.get("ft_rule") != FT_RULE else keep).append(line)
+        if not old:
+            return 0
+        sup = p.parent / "superseded" / p.name
+        sup.parent.mkdir(parents=True, exist_ok=True)
+        with open(sup, "a", encoding="utf-8") as f:
+            f.write("\n".join(old) + "\n")
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text("".join(x + "\n" for x in keep), encoding="utf-8")
+        for i in range(10):  # OneDrive can hold the file for a moment
+            try:
+                os.replace(tmp, p)
+                break
+            except PermissionError:
+                if i == 9:
+                    raise
+                time.sleep(1.0)
+        return len(old)
+    except Exception as e:
+        print(f"WARNING: could not move superseded fine-tune rows from {p}: {e!r}", flush=True)
+        return 0
+
+
 def base_row(cfg, ctx, key, rho):
     row = {k: None for k in SCHEMA_FIELDS}
     meta = ctx["meta"] if ctx else {}
@@ -627,6 +681,7 @@ def base_row(cfg, ctx, key, rho):
                n_classes=ctx["n_classes"] if ctx else None,
                rep_family=family_of(cfg), handling=handling_label(cfg), corruption=rho,
                code_version=__version__,
+               ft_rule=FT_RULE if cfg.get("model") == "finetune" else None,
                timestamp=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                config_json=canonical_json(cfg))
     return row

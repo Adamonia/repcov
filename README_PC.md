@@ -52,6 +52,7 @@ results so far at any time (the grid keeps running):
 - `results\cloud\`: optional CPU pilot runs. They are kept apart, so the main analysis uses only PC runs. Analyse them alone with `python -m analysis.run_all --results results\cloud\ --out analysis\out_cloud\`.
 - `analysis\out\`: tables, figures and `SUMMARY.md`.
 - `logs\`: one log per step and per stream.
+- `results\superseded\`: fine-tune rows of rule v1 (fixed 3 epochs). They are not used in the analysis.
 - `data\processed\HF_FAILED.md`, `HF_MODELS_FAILED.md`: downloads or conversions that failed.
 
 ## If something fails

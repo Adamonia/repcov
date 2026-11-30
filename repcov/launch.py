@@ -104,8 +104,32 @@ def command(plan: dict, stream: dict, device_override=None) -> list[str]:
     return cmd
 
 
-def launch(plan: dict, device=None, every: float = 600.0, poll: float = 1.0, log=print) -> int:
+def other_grid_running(plan: dict, quiet: float = 120.0, max_wait: float = 600.0, log=print) -> bool:
+    """True if a stream log keeps changing: another grid (another window) still runs.
+    A log that changed less than `quiet` seconds ago makes the launcher wait (at most max_wait seconds)."""
+    logs = [Path(s["log"]) for s in plan["streams"]]
+    t_end = time.time() + max_wait
+    while True:
+        ages = [time.time() - p.stat().st_mtime for p in logs if p.exists()]
+        young = min(ages) if ages else quiet
+        if young >= quiet:
+            return False
+        if time.time() >= t_end:
+            return True
+        log(f"A stream log changed {young:.0f} s ago. Another grid can still run. Waiting {quiet - young:.0f} s ...")
+        time.sleep(min(15.0, quiet - young + 1.0))
+
+
+def launch(plan: dict, device=None, every: float = 600.0, poll: float = 1.0, log=print,
+           quiet: float = 120.0) -> int:
     procs, files = {}, []
+    if quiet > 0 and other_grid_running(plan, quiet=quiet, log=log):
+        log("STOP: another grid still runs (its logs keep changing). Close its window, then start again.")
+        return 1
+    for s in plan["streams"]:
+        n = run.move_superseded_ft(s["out"])
+        if n:
+            log(f"moved {n} fine-tune rows of an old rule from {s['out']} to results/superseded/")
     try:
         for s in plan["streams"]:
             Path(s["out"]).parent.mkdir(parents=True, exist_ok=True)
