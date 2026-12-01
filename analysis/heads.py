@@ -17,13 +17,19 @@ def ci_t(v):
     return v.mean() - h, v.mean() + h
 
 
+def p_t(v):
+    """Two-sided one-sample t-test of the mean against zero."""
+    v = np.asarray(v, float)
+    return float(stats.ttest_1samp(v, 0.0).pvalue) if len(v) >= 2 else np.nan
+
+
 def slope(df):
-    """OLS slope of gain on log2(heads), 95 % CI from the t distribution."""
+    """OLS slope of gain on log2(heads), 95 % CI from the t distribution, and its p-value."""
     if df["log2h"].nunique() < 2 or len(df) < 3:
-        return np.nan, np.nan, np.nan
+        return np.nan, np.nan, np.nan, np.nan
     r = stats.linregress(df["log2h"], df["gain"])
     h = stats.t.ppf(0.975, len(df) - 2) * r.stderr
-    return r.slope, r.slope - h, r.slope + h
+    return r.slope, r.slope - h, r.slope + h, r.pvalue
 
 
 def _one(df, out, sfx):
@@ -49,22 +55,22 @@ def _one(df, out, sfx):
     for (ds, hd, h), x in s.groupby(["dataset", "handling", "heads"]):
         lo, hi = ci_t(x.gain)
         rows.append(dict(dataset=ds, handling=hd, heads=h, n_seeds=len(x),
-                         gain=x.gain.mean(), ci_low=lo, ci_high=hi))
+                         gain=x.gain.mean(), ci_low=lo, ci_high=hi, p=p_t(x.gain)))
     for (hd, h), x in s.groupby(["handling", "heads"]):
         lo, hi = ci_t(x.gain)
         rows.append(dict(dataset="POOLED", handling=hd, heads=h, n_seeds=len(x),
-                         gain=x.gain.mean(), ci_low=lo, ci_high=hi))
+                         gain=x.gain.mean(), ci_low=lo, ci_high=hi, p=p_t(x.gain)))
     tab = pd.DataFrame(rows)
     save_table(tab, out, "heads_gain" + sfx, "Gain over random_rows (Transformer)")
     srows = []
     for hd, x in s.groupby("handling"):
-        sl, lo, hi = slope(x)
+        sl, lo, hi, p = slope(x)
         srows.append(dict(dataset="POOLED", handling=hd, slope_per_doubling=sl,
-                          ci_low=lo, ci_high=hi, n=len(x)))
+                          ci_low=lo, ci_high=hi, p=p, n=len(x)))
         for ds, y in x.groupby("dataset"):
-            sl, lo, hi = slope(y)
+            sl, lo, hi, p = slope(y)
             srows.append(dict(dataset=ds, handling=hd, slope_per_doubling=sl,
-                              ci_low=lo, ci_high=hi, n=len(y)))
+                              ci_low=lo, ci_high=hi, p=p, n=len(y)))
     st = pd.DataFrame(srows)
     save_table(st, out, "heads_slopes" + sfx, "Gain slope per doubling of heads")
     hds = sorted(tab.handling.unique())
@@ -87,7 +93,7 @@ def _one(df, out, sfx):
     save_fig(fig, out, "fig_heads" + sfx)
     pooled = st[st.dataset == "POOLED"]
     return ["Gain slope per doubling of heads, pooled%s: " % sfx + "; ".join(
-        "%s %.4f [%.4f, %.4f]" % (r.handling, r.slope_per_doubling, r.ci_low, r.ci_high)
+        "%s %.4f [%.4f, %.4f], p=%.3g" % (r.handling, r.slope_per_doubling, r.ci_low, r.ci_high, r.p)
         for r in pooled.itertuples())]
 
 

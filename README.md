@@ -39,7 +39,8 @@ science, software and patents.
   coverage metrics, models, training, the resumable grid runner (`run.py`), the parallel launcher
   (`launch.py`), weight saving (`weights.py`) and the timing benchmark (`bench.py`).
 - `analysis/`: dose-response slopes, mixed model, Friedman and Nemenyi tests with Wilcoxon-Holm,
-  attention heads, leave-one-dataset-out prediction, cost and domain specificity.
+  attention heads, leave-one-dataset-out prediction, cost, domain specificity, timing, and the
+  article tables with a p-value for each change (`article_tables.py`).
 - `data_prep/`: converters from the original sources to one JSONL format (train, dev, test).
 - `data/registry.yaml`, `data/REGISTRY.md`: datasets and models with sources, sizes and licenses.
 - `configs/`: experiment grids, the plan for the GPU PC, the timing table and the benchmark plan.

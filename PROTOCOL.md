@@ -95,6 +95,7 @@ A run is skipped when its run_key is already in the output file.
 5. Prediction (RQ4): leave-one-dataset-out regression of dF1 on coverage metrics; Kendall tau between predicted and true ranking; regret = best F1 minus F1 of the predicted choice; compare with baselines.
 6. Cost (RQ5): GPU-hours of the full grid vs the diagnostic choice.
 7. Interaction: slope vs domain_specificity.
+8. Added 29 Nov 2026, for the article: every reported change or difference gets a two-sided p-value (analysis/article_tables.py). Cell slopes: bootstrap p from the same 2,000 resamples as the 95 % interval. Comparisons over datasets: Wilcoxon signed-rank test, paired by dataset, Holm correction inside each table; three or more groups: Friedman test. Mixed model: z-test of the group slope or difference. Heads: one-sample t-test over (dataset, seed); trend: t-test of the OLS slope. Prediction: Kendall test of tau = 0 per dataset. Timing: Wilcoxon signed-rank test paired by dataset and seed. No estimate changed.
 
 ## 9. Validity rules
 

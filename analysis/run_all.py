@@ -6,7 +6,8 @@ import os
 import time
 import traceback
 
-from . import (cost, dose_response, heads, mixed, predict, ranks, specificity, timing)
+from . import (article_tables, cost, dose_response, heads, mixed, predict, ranks, specificity,
+               timing)
 from .common import Skip, load_results
 
 PARTS = [("1 dose-response", dose_response), ("2 mixed model", mixed),
@@ -63,6 +64,21 @@ def main(argv=None):
     name = "8 timing benchmark"  # reads <results>/timing/*.jsonl, not the grid rows
     try:
         lines = timing.run(a.results, out)
+        status[name] = "done"
+        md += ["## %s" % name, ""] + ["- " + l for l in lines] + [""]
+    except Skip as e:
+        status[name] = "skipped"
+        md += ["## %s" % name, "", "- Skipped: %s" % e, ""]
+    except Exception as e:
+        status[name] = "failed"
+        traceback.print_exc()
+        md += ["## %s" % name, "", "- Failed: %r" % e, ""]
+    print("part %s: %s" % (name, status[name]))
+    name = "9 article tables"  # every change in the article with its p-value
+    try:
+        if df.empty:
+            raise Skip("no usable rows")
+        lines = article_tables.run(df, out, a.results)
         status[name] = "done"
         md += ["## %s" % name, ""] + ["- " + l for l in lines] + [""]
     except Skip as e:

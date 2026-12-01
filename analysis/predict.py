@@ -60,10 +60,12 @@ def loo(df, methods=None):
             xtr, xte = _matrix(tr, te, feats)
             mdl = RidgeCV(alphas=np.logspace(-2, 3, 12)).fit(xtr, tr["dF1"])
             pred = mdl.predict(xte)
-            tau = stats.kendalltau(pred, te["dF1"])[0] if np.ptp(pred) > 1e-12 else 0.0
+            tau, tau_p = (stats.kendalltau(pred, te["dF1"]) if np.ptp(pred) > 1e-12
+                          else (0.0, 1.0))
             best = int(np.argmax(pred))
             rows.append(dict(method=name, dataset=ds, n_configs=len(te),
                              tau=0.0 if np.isnan(tau) else tau,
+                             tau_p=1.0 if np.isnan(tau_p) else tau_p,
                              regret=te["macro_f1"].max() - te["macro_f1"][best],
                              chosen_cfg=te["cfg"][best]))
     if not rows:

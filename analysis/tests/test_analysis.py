@@ -147,3 +147,28 @@ def test_corruption_slope_flat_axis_left_out():
     assert set(u.rep_family) == {"scratch"} and (u.slope < 0).all()
     f = t[t.x == "fertility"]
     assert set(f.rep_family) == {"bpe"} and (f.slope < 0).all()
+
+
+def test_article_tables(out):
+    """Part 9 writes the article tables; every change has a p-value."""
+    o, status = out
+    assert status["9 article tables"] == "done"
+    c = pd.read_csv(os.path.join(o, "article_slope_cells.csv"))
+    ok = c.p.notna()
+    assert ok.any()
+    # The bootstrap p-value and the 95 % interval come from the same resamples.
+    assert ((c.ci_high[ok] < 0) <= (c.p[ok] < 0.05)).all()
+    g = pd.read_csv(os.path.join(o, "article_mixed_groups.csv"))
+    assert g.p.between(0, 1).all()
+    t = pd.read_csv(os.path.join(o, "article_predict_per_dataset.csv"))
+    assert t.tau_p.between(0, 1).all()
+
+
+def test_fmt_p():
+    from analysis.article_tables import fmt_p, holm
+    assert fmt_p(0.0004) == "<0.001"
+    assert fmt_p(0.0123) == "0.012"
+    assert fmt_p(0.37) == "0.37"
+    assert fmt_p(float("nan")) == "n.a."
+    h = holm([0.01, 0.04, float("nan")])
+    assert abs(h[0] - 0.02) < 1e-12 and abs(h[1] - 0.04) < 1e-12 and h[2] != h[2]

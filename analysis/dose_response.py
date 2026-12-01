@@ -51,6 +51,7 @@ def within_slope_boot(g, xname, n_boot=2000, seed=12345):
 def corruption_slope_table(df, n_boot=2000):
     """PRIMARY estimate. Inside one run (same trained model) regress macro_f1
     on coverage across the corruption levels. Mean over runs, bootstrap over runs.
+    p = two-sided bootstrap p-value of the mean slope (same resamples as the interval).
     Data size cannot confound this, because the model is the same."""
     rows = []
     for xname in ["under5_rate", "random_mass", "fertility"]:
@@ -75,13 +76,15 @@ def corruption_slope_table(df, n_boot=2000):
         for (ds, fam, hd, ini), g in rs.groupby(
                 ["dataset", "rep_family", "handling", "emb_init_std"], dropna=False):
             v = g["slope"].values
-            lo = hi = np.nan
+            lo = hi = p = np.nan
             if len(v) >= 3:
                 bm = v[rng.integers(0, len(v), (n_boot, len(v)))].mean(axis=1)
                 lo, hi = np.percentile(bm, [2.5, 97.5])
+                # Two-sided bootstrap p-value from the same resamples as the interval.
+                p = min(1.0, 2.0 * min((bm >= 0).mean(), (bm <= 0).mean()))
             rows.append(dict(dataset=ds, rep_family=fam, handling=hd,
                              emb_init_std=ini, x=xname, n_runs=len(v),
-                             slope=v.mean(), ci_low=lo, ci_high=hi))
+                             slope=v.mean(), ci_low=lo, ci_high=hi, p=p))
     return pd.DataFrame(rows)
 
 
