@@ -69,13 +69,17 @@ def _cfg_label(r):
     return s
 
 
+NON_GRID_FILES = {"mechanism.jsonl"}  # per-version rows of repcov.mechanism, not grid results
+
+
 def load_results(path, kind="pseudo"):
     """Read all jsonl files. Return (ok rows, info dict).
 
     kind: "pseudo" = the grid rows (pseudo-word corruption I3); "real" = only the rows of the real-word
     control I3R (corruption_kind = "real", from repcov.rescore). The two kinds are never mixed."""
     if os.path.isdir(path):
-        files = sorted(glob.glob(os.path.join(path, "*.jsonl")))
+        files = sorted(f for f in glob.glob(os.path.join(path, "*.jsonl"))
+                       if os.path.basename(f) not in NON_GRID_FILES)
     else:
         files = [path]
     rows, bad = [], 0

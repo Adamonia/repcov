@@ -39,11 +39,13 @@ science, software and patents.
 - `repcov/`: the library. Data loading, tokenisation, vocabularies and unseen-token handlings,
   coverage metrics, models, training, the resumable grid runner (`run.py`), the parallel launcher
   (`launch.py`), weight saving (`weights.py`), the timing benchmark (`bench.py`) and the
-  real-word control (`realword.py`, `rescore.py`).
+  real-word control (`realword.py`, `rescore.py`) and the attention analysis of fine-tuned encoders
+  (`mechanism.py`).
 - `analysis/`: dose-response slopes, mixed model, Friedman and Nemenyi tests with Wilcoxon-Holm,
   attention heads, leave-one-dataset-out prediction, cost, domain specificity, timing, and the
   article tables with a p-value for each change (`article_tables.py`), and the crossover against
-  fine-tuned RoBERTa, the forecast test and the real-word control (`crossover.py`).
+  fine-tuned RoBERTa, the forecast test and the real-word control (`crossover.py`), and the
+  mechanism tables (`mechanism.py`).
 - `data_prep/`: converters from the original sources to one JSONL format (train, dev, test).
 - `data/registry.yaml`, `data/REGISTRY.md`: datasets and models with sources, sizes and licenses.
 - `configs/`: experiment grids, the plan for the GPU PC, the timing table and the benchmark plan.

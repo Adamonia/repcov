@@ -23,7 +23,7 @@ def out(tmp_path_factory):
 
 def test_all_parts_done(out):
     o, status = out
-    grid = {k: v for k, v in status.items() if not k.startswith(("8 ", "10 "))}  # 8: timing file; 10: RoBERTa rows
+    grid = {k: v for k, v in status.items() if not k.startswith(("8 ", "10 ", "11 "))}  # 8: timing; 10: RoBERTa; 11: mechanism file
     assert set(grid.values()) == {"done"}, status
     assert status["8 timing benchmark"] == "skipped"
 
@@ -198,3 +198,22 @@ def test_real_rows_are_kept_apart(tmp_path):
     pseudo, _ = load_results(str(tmp_path))
     real, _ = load_results(str(tmp_path), kind="real")
     assert len(pseudo) == 1 and len(real) == 1
+
+
+def test_mechanism_tables(tmp_path):
+    import json
+    from analysis import mechanism
+    rows = []
+    for i, ds in enumerate(["a", "b", "c", "d", "e", "f"]):
+        key = "k%d" % i
+        for v, f1, att in [("clean", 0.8, None), ("pseudo", 0.7, 0.3), ("real", 0.65, 0.25),
+                           ("real_whole", 0.72, 0.1), ("real_split", 0.6, 0.3)]:
+            rows.append(dict(source_run_key=key, dataset=ds, rep="r", version=v, macro_f1=f1 + 0.01 * i,
+                             flip_rate=0.1, cls_cos_dist=0.8 - f1, att_inserted=att, att_ratio=1.0,
+                             piece_share=0.2))
+    (tmp_path / "mechanism.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    d = mechanism.load(str(tmp_path))
+    s = mechanism.summary(d).set_index("version")
+    assert abs(s.loc["pseudo", "loss"] + 0.1) < 1e-9
+    t = mechanism.tests(d)
+    assert set(t.comparison) == {"real vs pseudo", "real_whole vs real_split"}
