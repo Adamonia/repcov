@@ -50,6 +50,15 @@ def test_timing_session_factor(tmp_path):
     assert abs(f.loc["train_wall_s", "factor"] - 0.9) < 1e-9
     s = pd.read_csv(out / "timing_summary.csv")
     assert abs(s.train_s.iloc[0] - 90.0) < 1e-9 and "session 1: 3" in lines[0]
+    # A one-session rerun becomes the primary result; run 1 is then only a check.
+    rerun = [dict(r, timestamp="2026-11-29T00:00:00+00:00", train_wall_s=92.0) for r in rows if r["timestamp"] < "2026-11-28T02"]
+    (tmp_path / "timing" / timing.RUN2_FILE).write_text("".join(_json.dumps(r) + "\n" for r in rerun))
+    lines = timing.run(str(tmp_path), str(out))
+    s = pd.read_csv(out / "timing_summary.csv")
+    c = pd.read_csv(out / "timing_run_check.csv").set_index("metric")
+    assert abs(s.train_s.iloc[0] - 92.0) < 1e-9
+    assert abs(c.loc["train_wall_s", "ratio_adj"] - 90.0 / 92.0) < 1e-9
+    assert any("Run 2 rows: 3" in x for x in lines)
 
 
 def test_outputs_written(out):
