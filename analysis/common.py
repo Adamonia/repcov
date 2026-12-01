@@ -69,8 +69,11 @@ def _cfg_label(r):
     return s
 
 
-def load_results(path):
-    """Read all jsonl files. Return (ok rows, info dict)."""
+def load_results(path, kind="pseudo"):
+    """Read all jsonl files. Return (ok rows, info dict).
+
+    kind: "pseudo" = the grid rows (pseudo-word corruption I3); "real" = only the rows of the real-word
+    control I3R (corruption_kind = "real", from repcov.rescore). The two kinds are never mixed."""
     if os.path.isdir(path):
         files = sorted(glob.glob(os.path.join(path, "*.jsonl")))
     else:
@@ -87,6 +90,9 @@ def load_results(path):
                 except ValueError:
                     bad += 1
     df = pd.DataFrame(rows)
+    if len(df):
+        ck = df["corruption_kind"] if "corruption_kind" in df else pd.Series(None, index=df.index)
+        df = df[ck.fillna("pseudo") == kind].copy()
     info = {"n_files": len(files), "n_rows": len(df), "n_bad_lines": bad,
             "n_not_ok": 0, "status_counts": {}, "n_duplicates": 0}
     if df.empty:

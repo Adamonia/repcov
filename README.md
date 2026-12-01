@@ -12,6 +12,7 @@ ways to represent unseen tokens.
 
 1. Dose-response: does lower coverage lower macro-F1 inside each dataset? The causal test replaces
    a share of the test words (0, 10 and 20 %) with pseudo-words and keeps the trained model fixed.
+   A control replaces the same positions with real words from datasets of other domains.
 2. Unseen units: how do five handlings of unseen tokens change the slope?
    `random_rows`, `unk_untrained`, `unk_trained`, `zero`, `subword_compose`.
 3. Architecture: does the number of attention heads (1, 2, 4, 8) change the effect?
@@ -37,10 +38,12 @@ science, software and patents.
 
 - `repcov/`: the library. Data loading, tokenisation, vocabularies and unseen-token handlings,
   coverage metrics, models, training, the resumable grid runner (`run.py`), the parallel launcher
-  (`launch.py`), weight saving (`weights.py`) and the timing benchmark (`bench.py`).
+  (`launch.py`), weight saving (`weights.py`), the timing benchmark (`bench.py`) and the
+  real-word control (`realword.py`, `rescore.py`).
 - `analysis/`: dose-response slopes, mixed model, Friedman and Nemenyi tests with Wilcoxon-Holm,
   attention heads, leave-one-dataset-out prediction, cost, domain specificity, timing, and the
-  article tables with a p-value for each change (`article_tables.py`).
+  article tables with a p-value for each change (`article_tables.py`), and the crossover against
+  fine-tuned RoBERTa, the forecast test and the real-word control (`crossover.py`).
 - `data_prep/`: converters from the original sources to one JSONL format (train, dev, test).
 - `data/registry.yaml`, `data/REGISTRY.md`: datasets and models with sources, sizes and licenses.
 - `configs/`: experiment grids, the plan for the GPU PC, the timing table and the benchmark plan.
@@ -72,6 +75,8 @@ The datasets are not part of the repository. `data_prep/` downloads and converts
 - Model weights (`REPCOV_WEIGHTS`, default `%LOCALAPPDATA%\repcov\weights`): safetensors (float16)
   or joblib files with the config, the vocabulary and the training count of each embedding row.
 - `results/timing/timing_pc.jsonl`: train and inference time, latency, GPU energy and memory.
+- `results/runs_realword.jsonl`: the real-word control (`corruption_kind = real`); the analysis
+  never mixes these rows with the grid rows.
 
 ## Status
 

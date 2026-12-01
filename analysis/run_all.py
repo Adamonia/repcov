@@ -6,7 +6,7 @@ import os
 import time
 import traceback
 
-from . import (article_tables, cost, dose_response, heads, mixed, predict, ranks, specificity,
+from . import (article_tables, cost, crossover, dose_response, heads, mixed, predict, ranks, specificity,
                timing)
 from .common import Skip, load_results
 
@@ -79,6 +79,21 @@ def main(argv=None):
         if df.empty:
             raise Skip("no usable rows")
         lines = article_tables.run(df, out, a.results)
+        status[name] = "done"
+        md += ["## %s" % name, ""] + ["- " + l for l in lines] + [""]
+    except Skip as e:
+        status[name] = "skipped"
+        md += ["## %s" % name, "", "- Skipped: %s" % e, ""]
+    except Exception as e:
+        status[name] = "failed"
+        traceback.print_exc()
+        md += ["## %s" % name, "", "- Failed: %r" % e, ""]
+    print("part %s: %s" % (name, status[name]))
+    name = "10 crossover and real-word control"  # RoBERTa advantage by level; I3R rows if present
+    try:
+        if df.empty:
+            raise Skip("no usable rows")
+        lines = crossover.run(df, out, a.results)
         status[name] = "done"
         md += ["## %s" % name, ""] + ["- " + l for l in lines] + [""]
     except Skip as e:

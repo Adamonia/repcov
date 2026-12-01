@@ -23,7 +23,7 @@ def out(tmp_path_factory):
 
 def test_all_parts_done(out):
     o, status = out
-    grid = {k: v for k, v in status.items() if not k.startswith("8 ")}  # part 8 needs a timing file
+    grid = {k: v for k, v in status.items() if not k.startswith(("8 ", "10 "))}  # 8: timing file; 10: RoBERTa rows
     assert set(grid.values()) == {"done"}, status
     assert status["8 timing benchmark"] == "skipped"
 
@@ -186,3 +186,15 @@ def test_ridge_loo_matches_sklearn():
     pred, alpha = ridge_loo(x, y, xte)
     assert np.isclose(alpha, RidgeCV(alphas=ALPHAS).fit(x, y).alpha_)
     assert np.allclose(pred, Ridge(alpha=alpha).fit(x, y).predict(xte), atol=1e-9)
+
+
+def test_real_rows_are_kept_apart(tmp_path):
+    import json
+    from analysis.common import load_results
+    rows = [dict(run_key="a", dataset="d", corruption=0.0, macro_f1=0.5, rep="r", model="m"),
+            dict(run_key="a", dataset="d", corruption=0.0, macro_f1=0.5, rep="r", model="m",
+                 corruption_kind="real")]
+    (tmp_path / "x.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    pseudo, _ = load_results(str(tmp_path))
+    real, _ = load_results(str(tmp_path), kind="real")
+    assert len(pseudo) == 1 and len(real) == 1
