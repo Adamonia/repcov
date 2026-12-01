@@ -2,7 +2,6 @@
 import numpy as np
 import pandas as pd
 from scipy import stats
-from sklearn.linear_model import RidgeCV
 from sklearn.preprocessing import StandardScaler
 
 from .common import Skip, mean_over_seeds, reference_f1, save_table
@@ -17,6 +16,33 @@ METHODS = {
     "baseline_zipf": ["zipf_alpha"],
     "prior_family_handling": [],
 }
+
+
+ALPHAS = np.logspace(-2, 3, 12)
+GCV_TOL = 1e-9      # LOO errors closer than this (relative) count as tied; true gaps here are >= 1e-7
+PRED_DECIMALS = 12  # rounded predictions: floating-point noise cannot reorder tied setups
+
+
+def ridge_loo(xtr, y, xte, alphas=ALPHAS, tol=GCV_TOL):
+    """Ridge regression with an unpenalised intercept. The alpha is chosen by the exact
+    leave-one-out error (closed form from the SVD of the centred design). Alphas within tol of
+    the best error are tied, and the largest of them is taken. Thus the choice does not depend
+    on the rounding noise of the platform or the library version. Returns (predictions, alpha)."""
+    xtr, y, xte = np.asarray(xtr, float), np.asarray(y, float), np.asarray(xte, float)
+    xm, ym, n = xtr.mean(axis=0), y.mean(), len(y)
+    u, s, vt = np.linalg.svd(xtr - xm, full_matrices=False)
+    keep = s > s.max() * 1e-12 if s.size else np.zeros(0, bool)
+    u, s, vt = u[:, keep], s[keep], vt[keep]
+    uty = u.T @ (y - ym)
+    errs = []
+    for a in alphas:
+        f = s ** 2 / (s ** 2 + a)
+        lev = (u ** 2) @ f + 1.0 / n            # leverage, intercept included
+        errs.append(np.mean(((y - ym - u @ (f * uty)) / (1.0 - lev)) ** 2))
+    errs = np.asarray(errs)
+    alpha = float(np.max(np.asarray(alphas)[errs <= errs.min() * (1.0 + tol)]))
+    beta = vt.T @ (s / (s ** 2 + alpha) * uty)
+    return np.round(ym + (xte - xm) @ beta, PRED_DECIMALS), alpha
 
 
 def build_units(df):
@@ -58,8 +84,7 @@ def loo(df, methods=None):
             continue
         for name, feats in (methods or METHODS).items():
             xtr, xte = _matrix(tr, te, feats)
-            mdl = RidgeCV(alphas=np.logspace(-2, 3, 12)).fit(xtr, tr["dF1"])
-            pred = mdl.predict(xte)
+            pred, alpha = ridge_loo(xtr, tr["dF1"].values, xte)
             tau, tau_p = (stats.kendalltau(pred, te["dF1"]) if np.ptp(pred) > 1e-12
                           else (0.0, 1.0))
             best = int(np.argmax(pred))
@@ -67,7 +92,7 @@ def loo(df, methods=None):
                              tau=0.0 if np.isnan(tau) else tau,
                              tau_p=1.0 if np.isnan(tau_p) else tau_p,
                              regret=te["macro_f1"].max() - te["macro_f1"][best],
-                             chosen_cfg=te["cfg"][best]))
+                             chosen_cfg=te["cfg"][best], alpha=alpha))
     if not rows:
         raise Skip("no held-out dataset has >= 3 configs at frac 1.0, rho 0")
     return pd.DataFrame(rows)

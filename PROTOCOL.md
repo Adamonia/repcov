@@ -96,6 +96,7 @@ A run is skipped when its run_key is already in the output file.
 6. Cost (RQ5): GPU-hours of the full grid vs the diagnostic choice.
 7. Interaction: slope vs domain_specificity.
 8. Added 29 Nov 2026, for the article: every reported change or difference gets a two-sided p-value (analysis/article_tables.py). Cell slopes: bootstrap p from the same 2,000 resamples as the 95 % interval. Comparisons over datasets: Wilcoxon signed-rank test, paired by dataset, Holm correction inside each table; three or more groups: Friedman test. Mixed model: z-test of the group slope or difference. Heads: one-sample t-test over (dataset, seed); trend: t-test of the OLS slope. Prediction: Kendall test of tau = 0 per dataset. Timing: Wilcoxon signed-rank test paired by dataset and seed. No estimate changed.
+9. Added 29 Nov 2026, after a rerun on the PC: the ridge penalty for RQ4 is chosen by the exact leave-one-out error (closed form, analysis/predict.py), relative near-ties below 1e-9 go to the larger penalty, and predictions are rounded to 12 decimals. Before this change, RidgeCV in scikit-learn 1.7.2 (PC) and 1.9.1 (cloud) ordered tied setups differently, so some baseline results differed in the third decimal. The PC and the cloud now give the same tables.
 
 ## 9. Validity rules
 

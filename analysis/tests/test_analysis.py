@@ -172,3 +172,17 @@ def test_fmt_p():
     assert fmt_p(float("nan")) == "n.a."
     h = holm([0.01, 0.04, float("nan")])
     assert abs(h[0] - 0.02) < 1e-12 and abs(h[1] - 0.04) < 1e-12 and h[2] != h[2]
+
+
+def test_ridge_loo_matches_sklearn():
+    """The closed-form leave-one-out choice equals RidgeCV, and the fit equals Ridge."""
+    import numpy as np
+    from sklearn.linear_model import Ridge, RidgeCV
+    from analysis.predict import ALPHAS, ridge_loo
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(300, 6))
+    y = x @ rng.normal(size=6) + rng.normal(scale=0.5, size=300)
+    xte = rng.normal(size=(20, 6))
+    pred, alpha = ridge_loo(x, y, xte)
+    assert np.isclose(alpha, RidgeCV(alphas=ALPHAS).fit(x, y).alpha_)
+    assert np.allclose(pred, Ridge(alpha=alpha).fit(x, y).predict(xte), atol=1e-9)
