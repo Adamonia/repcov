@@ -20,10 +20,6 @@ NUM_COLS = [
     "random_mass", "fertility", "cont_word_rate", "trunc_rate",
     "jsd_train_test", "domain_specificity", "zipf_alpha",
 ]
-COVERAGE = [
-    "oov_rate", "under5_rate", "under20_rate", "type_oov_rate", "random_mass",
-    "fertility", "cont_word_rate", "trunc_rate", "jsd_train_test",
-]
 # Names in one place. Change here if the library spells them differently.
 # Name contract with the library:
 # model: lr, nb, pool, cnn, transformer, finetune, frozen_lr
@@ -215,21 +211,3 @@ def ols_slope(x, y):
     if d < 1e-12:
         return np.nan
     return float((xc * (y - y.mean())).sum() / d)
-
-
-def boot_slope_ci(x, y, n_boot=2000, seed=12345):
-    """OLS slope with percentile bootstrap CI (resample rows)."""
-    x = np.asarray(x, float)
-    y = np.asarray(y, float)
-    n = len(x)
-    rng = np.random.default_rng(seed)
-    idx = rng.integers(0, n, size=(n_boot, n))
-    xs, ys = x[idx], y[idx]
-    xc = xs - xs.mean(axis=1, keepdims=True)
-    yc = ys - ys.mean(axis=1, keepdims=True)
-    den = (xc ** 2).sum(axis=1)
-    ok = den > 1e-12
-    sl = (xc * yc).sum(axis=1)[ok] / den[ok]
-    if len(sl) < n_boot // 2:
-        return np.nan, np.nan
-    return float(np.percentile(sl, 2.5)), float(np.percentile(sl, 97.5))

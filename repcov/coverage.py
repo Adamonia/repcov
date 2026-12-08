@@ -70,26 +70,6 @@ def coverage_from_counts(test_counter: Counter, train_counter: Counter, eff, is_
     )
 
 
-def jsd_sparse(raw_vocab: dict, raw_counts, test_counter: Counter) -> float:
-    """JSD (bits) between the raw train n-gram counts (vocab dict + count array) and the test counter."""
-    p_total = float(raw_counts.sum())
-    q_total = float(sum(test_counter.values()))
-    if p_total == 0 or q_total == 0:
-        return 1.0
-    a_sum = b_sum = 0.0
-    acc = 0.0
-    for u, n in test_counter.items():
-        i = raw_vocab.get(u)
-        if i is None:
-            continue
-        a, b = raw_counts[i] / p_total, n / q_total
-        m = 0.5 * (a + b)
-        acc += 0.5 * a * np.log2(a / m) + 0.5 * b * np.log2(b / m)
-        a_sum += a
-        b_sum += b
-    return float(acc + 0.5 * (1.0 - a_sum) + 0.5 * (1.0 - b_sum))
-
-
 ALPHA_RE = re.compile(r"[^\W\d_]")
 
 
@@ -226,7 +206,7 @@ def sparse_coverage(train_hash: dict, variant: dict) -> dict:
     total = float(t.sum())
     if total == 0:
         return {**EMPTY, **variant["seg"]}
-    occ, df = train_hash["occ"], train_hash["df"]
+    occ = train_hash["occ"]
     eff = np.where(train_hash["kept"], occ, 0)
     nz = t > 0
     tn, en = t[nz], eff[nz]

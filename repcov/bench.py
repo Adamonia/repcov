@@ -40,7 +40,6 @@ from __future__ import annotations
 import argparse
 import gc
 import json
-import os
 import random
 import sys
 import time
@@ -279,10 +278,6 @@ def test_subset(n_test: int, n_infer: int) -> np.ndarray:
 def config_name(c: dict) -> str:
     return "|".join(str(c.get(k)) for k in ("rep", "model", "handling", "heads", "bpe_vocab",
                                             "emb_init_std", "lr"))
-
-
-def row_key(dataset: str, c: dict, seed: int) -> str:
-    return f"{dataset}|{config_name(c)}|{seed}"
 
 
 def make_tasks(plan: dict, datasets, quick: bool = False) -> list:

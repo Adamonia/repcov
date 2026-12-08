@@ -77,11 +77,6 @@ def stratified_indices(labels, frac: float, seed: int) -> np.ndarray:
     return np.array(sorted(keep))
 
 
-def subsample_stratified(docs: list[dict], frac: float, seed: int) -> list[dict]:
-    idx = stratified_indices([d["label"] for d in docs], frac, seed)
-    return [docs[i] for i in idx]
-
-
 def filter_available(names, root=None) -> list[str]:
     """Keep datasets that exist. Warn about the others."""
     ok = []

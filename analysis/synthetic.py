@@ -36,14 +36,6 @@ def _configs():
 
 
 SLOPE = {"sparse": 0.8, "scratch": 1.0, "bpe": 0.5, "pretrained": 0.15, "frozen": 0.2}
-COLS = ["run_key", "dataset", "domain", "language", "n_train_used", "n_classes",
-        "rep_family", "rep", "model", "handling", "heads", "layers", "vocab_cap",
-        "bpe_vocab", "train_frac", "seed", "emb_init_std", "corruption", "macro_f1",
-        "accuracy", "train_time_s", "infer_time_s", "n_params", "peak_mem_mb",
-        "device", "best_epoch", "epochs_run", "oov_rate", "under5_rate",
-        "under20_rate", "type_oov_rate", "random_mass", "fertility",
-        "cont_word_rate", "trunc_rate", "jsd_train_test", "domain_specificity",
-        "zipf_alpha", "code_version", "timestamp", "config_json"]
 
 
 def make_rows(n_datasets=6, seeds=(0, 1, 2), fracs=(0.1, 0.25, 0.5, 1.0),

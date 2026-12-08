@@ -30,10 +30,6 @@ class Vocab:
     types: dict = field(default_factory=dict)  # subword_compose: word -> type id (0 is PAD)
     bucket_cache: dict = field(default_factory=dict)
 
-    @property
-    def special_id(self) -> int:
-        return SPECIAL
-
     def row_random(self) -> np.ndarray:
         """Bool per row: row never gets a gradient and is not fixed."""
         r = ~self.trained
