@@ -4,11 +4,8 @@ import json
 import pytest
 
 pytest.importorskip("transformers")
-from tokenizers import BertWordPieceTokenizer
-from transformers import BertConfig, BertForSequenceClassification, BertModel, BertTokenizerFast
 
 from repcov import run
-from repcov.data import load_dataset
 
 
 def read(path):

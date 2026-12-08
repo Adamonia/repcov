@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 GENERAL_ENCODER = {"en": "roberta_base", "pl": "xlm_roberta_base"}
 BERT_EN = "bert_base_uncased"

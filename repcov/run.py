@@ -15,7 +15,6 @@ import os
 import sys
 import time
 import traceback
-from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 

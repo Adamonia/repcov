@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from .common import (H_RANDOM, H_UNK_TRAINED, H_ZERO, TRANSFORMER_MODEL, Skip, plt, save_fig, save_table, style)
+from .common import (H_RANDOM, H_UNK_TRAINED, H_ZERO, TRANSFORMER_MODEL, Skip, plt, save_fig, save_table)
 
 PAIR = ["dataset", "emb_init_std", "heads", "seed", "train_frac", "corruption"]
 

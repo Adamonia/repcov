@@ -1,7 +1,6 @@
 """Training and prediction for scratch torch models and HF fine-tuning."""
 from __future__ import annotations
 
-import copy
 import os
 import random
 import threading
