@@ -393,15 +393,18 @@ def score_run(src, ctx, experiment, device, cache) -> list[dict]:
         units = cache[("units", ctx["name"])] = train_units(ctx["texts"]["train"])
     if experiment == "corrupt":
         idx = sample(ctx)
-        docs = [ctx["ds"]["test"][j] for j in idx]
-        forbidden = cache.get(("forbidden", ctx["name"]))
-        if forbidden is None:
-            forbidden = word_set(t for s in ("train", "dev", "test") for t in ctx["texts"][s])
-            cache[("forbidden", ctx["name"])] = forbidden
-        words = cache.get(("words", ctx["name"]))
-        if words is None:
-            words = cache[("words", ctx["name"])] = real_words(ctx["name"])
-        conds = corrupt_conditions(docs, seed, forbidden, words, units)
+        key = (ctx["name"], seed)
+        if cache.get("conds", (None,))[0] != key:  # runs of the same dataset and seed share the texts
+            docs = [ctx["ds"]["test"][j] for j in idx]
+            forbidden = cache.get(("forbidden", ctx["name"]))
+            if forbidden is None:
+                forbidden = word_set(t for s in ("train", "dev", "test") for t in ctx["texts"][s])
+                cache[("forbidden", ctx["name"])] = forbidden
+            words = cache.get(("words", ctx["name"]))
+            if words is None:
+                words = cache[("words", ctx["name"])] = real_words(ctx["name"])
+            cache["conds"] = (key, corrupt_conditions(docs, seed, forbidden, words, units))
+        conds = cache["conds"][1]
         ys = {c: ctx["y"]["test"][idx] for c in conds}
         base = {c: "clean|none" for c in conds}
         n_test = len(ctx["ds"]["test"])
@@ -482,6 +485,7 @@ def main(argv=None):
         try:
             if ctx is None or ctx["name"] != name:
                 ctx = run.load_ctx(name)
+                cache = {k: v for k, v in cache.items() if k == "out"}
             lines, status = score_run(src, ctx, a.experiment, device, cache), "ok"
         except Exception as exc:  # record and go on
             lines, status, n_err = [error_line(src, a.experiment, exc)], "error", n_err + 1
