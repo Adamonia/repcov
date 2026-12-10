@@ -23,7 +23,8 @@ def out(tmp_path_factory):
 
 def test_all_parts_done(out):
     o, status = out
-    grid = {k: v for k, v in status.items() if not k.startswith(("8 ", "10 ", "11 "))}  # 8: timing; 10: RoBERTa; 11: mechanism file
+    grid = {k: v for k, v in status.items()
+            if not k.startswith(("8 ", "10 ", "11 ", "12 "))}  # 8: timing; 10: RoBERTa; 11, 12: own result files
     assert set(grid.values()) == {"done"}, status
     assert status["8 timing benchmark"] == "skipped"
 

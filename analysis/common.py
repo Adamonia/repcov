@@ -65,7 +65,7 @@ def _cfg_label(r):
     return s
 
 
-NON_GRID_FILES = {"mechanism.jsonl"}  # per-version rows of repcov.mechanism, not grid results
+NON_GRID_FILES = {"mechanism.jsonl", "masking.jsonl"}  # rows of repcov.mechanism and repcov.masking, not grid results
 
 
 def load_results(path, kind="pseudo"):
