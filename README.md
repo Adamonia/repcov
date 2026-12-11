@@ -39,13 +39,13 @@ science, software and patents.
 - `repcov/`: the library. Data loading, tokenisation, vocabularies and unseen-token handlings,
   coverage metrics, models, training, the resumable grid runner (`run.py`), the parallel launcher
   (`launch.py`), weight saving (`weights.py`), the timing benchmark (`bench.py`) and the
-  real-word control (`realword.py`, `rescore.py`) and the attention analysis of fine-tuned encoders
-  (`mechanism.py`).
+  real-word control (`realword.py`, `rescore.py`), the attention analysis of fine-tuned encoders
+  (`mechanism.py`) and the deletion and masking control with the natural shift test (`masking.py`).
 - `analysis/`: dose-response slopes, mixed model, Friedman and Nemenyi tests with Wilcoxon-Holm,
   attention heads, leave-one-dataset-out prediction, cost, domain specificity, timing, and the
   article tables with a p-value for each change (`article_tables.py`), and the crossover against
-  fine-tuned RoBERTa, the forecast test and the real-word control (`crossover.py`), and the
-  mechanism tables (`mechanism.py`).
+  fine-tuned RoBERTa, the forecast test and the real-word control (`crossover.py`), the
+  mechanism tables (`mechanism.py`) and the masking control with its decision rule (`masking.py`).
 - `data_prep/`: converters from the original sources to one JSONL format (train, dev, test).
 - `data/registry.yaml`, `data/REGISTRY.md`: datasets and models with sources, sizes and licenses.
 - `configs/`: experiment grids, the plan for the GPU PC, the timing table and the benchmark plan.
@@ -79,6 +79,8 @@ The datasets are not part of the repository. `data_prep/` downloads and converts
 - `results/timing/timing_pc.jsonl`: train and inference time, latency, GPU energy and memory.
 - `results/runs_realword.jsonl`: the real-word control (`corruption_kind = real`); the analysis
   never mixes these rows with the grid rows.
+- `results/masking.jsonl`: the deletion and masking control and the natural shift test, one row per run
+  and condition (PROTOCOL item 12). The decision is written to `analysis/out/masking_decision.md`.
 
 ## Status
 
