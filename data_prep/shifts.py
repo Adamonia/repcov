@@ -173,15 +173,21 @@ TWEET_TOPICS = ["arts_&_culture", "business_&_entrepreneurs", "pop_culture", "da
 
 
 def tweet_topic(year):
-    ds = hf("cardiffnlp/tweet_topic_single")
+    # The Hub repo has a loading script, which new versions of "datasets" refuse. Read its JSON-lines files.
+    from huggingface_hub import hf_hub_download
+    repo = "cardiffnlp/tweet_topic_single"
 
     def part(split):  # only the test split of the target year is used
-        if split not in ds:
+        try:
+            path = hf_hub_download(repo, f"dataset/split_temporal/{split}.single.json", repo_type="dataset")
+        except Exception:
+            if split.startswith("test"):
+                raise
             return []
-        return rows(ds[split]["text"], [TWEET_TOPICS[x] for x in ds[split]["label"]], split)
+        recs = common.read_jsonl(path)
+        return rows([r["text"] for r in recs], [r["label_name"] for r in recs], split)
     return Domain(f"tweets_{year}", "en", f"tweets {year - 1}-{year}", TWEET_TOPICS, part(f"train_{year}"),
-                  part(f"validation_{year}"), part(f"test_{year}"),
-                  "https://huggingface.co/datasets/cardiffnlp/tweet_topic_single")
+                  part(f"validation_{year}"), part(f"test_{year}"), f"https://huggingface.co/datasets/{repo}")
 
 
 NG_SIDES = {
