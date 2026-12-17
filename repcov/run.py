@@ -28,6 +28,9 @@ from .textproc import corrupt_docs, word_set, word_tokenize
 from .vocab import build_vocab, count_tokens, encode_all, extend_vocab
 
 MAX_LEN = 256
+# Level -1 is no corruption: it scores the in-domain test set (test_in) of a shift dataset
+# (data_prep/shifts.py, PROTOCOL item 16). Level 0 then scores the target-domain test set.
+IN_DOMAIN = -1.0
 MAX_EPOCHS = {"pool": 10, "cnn": 8, "transformer": 8}
 # Small training sets get more epochs, so that every model gets at least MIN_STEPS updates.
 MIN_STEPS = 1500
@@ -179,7 +182,8 @@ def resolve_ref(value, grid: dict, registry: dict) -> list:
 def expand_grid(grid: dict, registry: dict | None = None, only_datasets=None, root=None):
     """Return a list of (block_name, config, corruption_levels). Duplicates are removed.
 
-    Special tokens: dataset '@all_datasets' (processed + registry datasets); rep tokens
+    Special tokens: dataset '@all_datasets' (processed + registry datasets) or '@local_datasets' (processed
+    datasets in the data root only); rep tokens
     '@general_encoder', '@domain_encoder', '@bert_base_en', '@frozen_embedders' are resolved
     per dataset from its domain and language (see pairing.py). A block may carry 'phase: N'.
     """
@@ -195,10 +199,15 @@ def expand_grid(grid: dict, registry: dict | None = None, only_datasets=None, ro
         variants = spec.pop("variants", None) or [{}]
         if "datasets" in spec:
             spec["dataset"] = spec.pop("datasets")
-        if isinstance(spec.get("dataset"), list) and "@all_datasets" in spec["dataset"]:
+        if isinstance(spec.get("dataset"), list) and {"@all_datasets", "@local_datasets"} & set(spec["dataset"]):
             names = []
             for v in spec["dataset"]:
-                names.extend(pairing.all_datasets(registry, root) if v == "@all_datasets" else [v])
+                if v == "@all_datasets":
+                    names.extend(pairing.all_datasets(registry, root))
+                elif v == "@local_datasets":  # only the processed datasets in the data root (shift study)
+                    names.extend(pairing.all_datasets({}, root))
+                else:
+                    names.append(v)
             spec["dataset"] = names
         axes = {k: (resolve_ref(v, grid, registry) if k in ("dataset", "rep") else v)
                 for k, v in spec.items() if isinstance(v, list)}
@@ -347,8 +356,8 @@ def load_ctx(name: str, root=None) -> dict:
     return dict(
         name=name, ds=ds, meta=ds["meta"], n_classes=len(l2i),
         labels=[lab for lab, _ in sorted(l2i.items(), key=lambda kv: kv[1])],
-        texts={s: [d["text"] for d in ds[s]] for s in ("train", "dev", "test")},
-        y={s: np.array([l2i[d["label"]] for d in ds[s]]) for s in ("train", "dev", "test")},
+        texts={s: [d["text"] for d in ds[s]] for s in ("train", "dev", "test", "test_in") if s in ds},
+        y={s: np.array([l2i[d["label"]] for d in ds[s]]) for s in ("train", "dev", "test", "test_in") if s in ds},
         cache={},
     )
 
@@ -364,7 +373,20 @@ def tokens_of(ctx, split):
     return memo(ctx, ("tok", split), lambda: [word_tokenize(t)[:MAX_LEN] for t in ctx["texts"][split]])
 
 
+def test_y(ctx, rho):
+    """Labels of the test set that level rho scores."""
+    if rho == IN_DOMAIN:
+        if "test_in" not in ctx["y"]:
+            raise ValueError(f"level {IN_DOMAIN} needs a shift dataset with test_in.jsonl: {ctx['name']}")
+        return ctx["y"]["test_in"]
+    return ctx["y"]["test"]
+
+
 def test_docs(ctx, rho, seed):
+    if rho == IN_DOMAIN:
+        test_y(ctx, rho)
+        return ctx["ds"]["test_in"]
+
     def make():
         forbidden = memo(ctx, "forbidden", lambda: word_set(
             t for s in ("train", "dev", "test") for t in ctx["texts"][s]))
@@ -416,7 +438,7 @@ def run_sparse(cfg, ctx, idx, corr):
         t0 = time.perf_counter()
         pred = fit["predict"](texts)
         infer = time.perf_counter() - t0
-        f1, acc = score(ctx["y"]["test"], pred)
+        f1, acc = score(test_y(ctx, rho), pred)
         c = cov.sparse_coverage(fit["train_hash"], sparse_var(ctx, kind, rho, seed))
         results.append(dict(rho=rho, macro_f1=f1, accuracy=acc, infer_time_s=infer, coverage=c))
     from . import weights
@@ -438,7 +460,7 @@ def _eval_scratch(cfg, ctx, corr, model, device, encode_variant):
         t0 = time.perf_counter()
         pred = predict_scratch(m, ids, device)
         infer = time.perf_counter() - t0
-        f1, acc = score(ctx["y"]["test"], pred)
+        f1, acc = score(test_y(ctx, rho), pred)
         results.append(dict(rho=rho, macro_f1=f1, accuracy=acc, infer_time_s=infer, coverage=c))
     return results
 
@@ -548,7 +570,7 @@ def run_finetune(cfg, ctx, idx, corr, device):
         t0 = time.perf_counter()
         pred = predict_hf(model, tok, texts, device, max_len=MAX_LEN)
         infer = time.perf_counter() - t0
-        f1, acc = score(ctx["y"]["test"], pred)
+        f1, acc = score(test_y(ctx, rho), pred)
         c = cov.unit_coverage(train_counter, cov.subword_variant(fn, texts, MAX_LEN), scratch=False)
         results.append(dict(rho=rho, macro_f1=f1, accuracy=acc, infer_time_s=infer, coverage=c))
     from . import weights
@@ -619,7 +641,7 @@ def run_frozen(cfg, ctx, idx, corr, device):
         t0 = time.perf_counter()
         pred = clf.predict(x_te)
         infer = t_te + time.perf_counter() - t0
-        f1, acc = score(ctx["y"]["test"], pred)
+        f1, acc = score(test_y(ctx, rho), pred)
         c = cov.unit_coverage(train_counter, cov.subword_variant(fn, texts, MAX_LEN), scratch=False)
         results.append(dict(rho=rho, macro_f1=f1, accuracy=acc, infer_time_s=infer, coverage=c))
     from . import weights

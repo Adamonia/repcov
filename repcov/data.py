@@ -42,7 +42,10 @@ def read_jsonl(path) -> list[dict]:
 
 
 def load_dataset(name: str, root=None) -> dict:
-    """Return {"meta": dict, "train": [doc], "dev": [doc], "test": [doc]}."""
+    """Return {"meta": dict, "train": [doc], "dev": [doc], "test": [doc]}.
+
+    A shift dataset (data_prep/shifts.py) also has test_in.jsonl, the in-domain test set of the source:
+    then "test_in" is in the result too."""
     if not dataset_available(name, root):
         raise DatasetMissing(f"dataset '{name}' not found in {data_root(root)}")
     folder = data_root(root) / name
@@ -51,12 +54,14 @@ def load_dataset(name: str, root=None) -> dict:
     out = {"meta": meta}
     for s in SPLITS:
         out[s] = read_jsonl(folder / f"{s}.jsonl")
+    if (folder / "test_in.jsonl").is_file():
+        out["test_in"] = read_jsonl(folder / "test_in.jsonl")
     return out
 
 
 def label_index(ds: dict) -> dict:
     """Map label string to integer. Order follows meta label_names."""
-    seen = {d["label"] for s in SPLITS for d in ds[s]}
+    seen = {d["label"] for s in SPLITS + ("test_in",) for d in ds.get(s, [])}
     names = [str(x) for x in ds["meta"].get("label_names") or []]
     if not set(names) >= seen:
         names = names + sorted(seen - set(names))
