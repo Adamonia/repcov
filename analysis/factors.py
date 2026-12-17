@@ -117,14 +117,19 @@ def summarise(x: pd.DataFrame) -> dict:
     return out
 
 
+def items() -> list:
+    """All 17 contrasts: (label, A, B, matched factor or None)."""
+    out = list(CONTRASTS)
+    for label, cap in CAPS:
+        out.append((label, dict(rep_family="scratch", rep="word", vocab_cap="nan"),
+                    dict(rep_family="scratch", rep="word", vocab_cap=cap), "vocab_cap"))
+    return out
+
+
 def contrast_table(pseudo: pd.DataFrame, real: pd.DataFrame | None = None) -> pd.DataFrame:
     d, r = _prep(pseudo), (_prep(real) if real is not None and len(real) else None)
-    items = list(CONTRASTS)
-    for label, cap in CAPS:
-        items.append((label, dict(rep_family="scratch", rep="word", vocab_cap="nan"),
-                      dict(rep_family="scratch", rep="word", vocab_cap=cap), "vocab_cap"))
     rows = []
-    for label, a, b, factor in items:
+    for label, a, b, factor in items():
         row = {"contrast": label, **summarise(diffs(d, a, b, factor))}
         if r is not None:
             rr = summarise(diffs(r, a, b, None if factor in ("handling", "emb_init_std", "model", "vocab_cap") else factor))
