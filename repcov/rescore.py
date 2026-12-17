@@ -11,7 +11,7 @@ Every run is scored at rho = 0, 0.1 and 0.2. The rho = 0 score must equal the ma
 (up to float16 rounding of the saved weights); the analysis checks this. The rows have the schema of the
 grid results plus corruption_kind = "real" and source_run_key.
 
-Usage: python -m repcov.rescore --results results --out results/runs_realword.jsonl [--families ...]
+Usage: python -m repcov.rescore --results results [--kind real|fresh] [--out ...] [--families ...]
        [--datasets ...] [--limit N] [--per-cell K] [--full-only]
 The article uses --full-only --per-cell 1: one run per cell (dataset, family, representation, model,
 handling, initial scale, heads, BPE vocabulary) on the full training set, chosen with a fixed seed.
@@ -28,6 +28,12 @@ from collections import defaultdict
 from pathlib import Path
 
 CORR = [0.0, 0.1, 0.2]
+# --kind fresh: the pseudo-word corruption I3 again, with one new random draw (seed FRESH_SEED) that is
+# the same for every model. It gives a robustness label on perturbations that the original scores never
+# saw, and all seeds of a configuration are compared on the same texts. Only rho = 0.2 is scored: the
+# clean score is in the grid row.
+FRESH_SEED = 1000
+FRESH_CORR = [0.2]
 SOURCE_FILES = ("runs_pc_gpu_scratch.jsonl", "runs_pc_gpu_pretrained.jsonl", "runs_pc_cpu_sparse.jsonl")
 FAMILIES = ("sparse", "scratch", "bpe", "pretrained", "frozen")
 
@@ -36,13 +42,18 @@ _state = dict(path=None, words=None, skip=0)
 
 # ------------------------------------------------------------------ patches
 
-def _patch():
-    """Replace training by loading, and the pseudo-word corruption by the real-word corruption."""
+def _patch(kind="real"):
+    """Replace training by loading, and the pseudo-word corruption by the real-word corruption or a
+    fresh pseudo-word draw."""
     os.environ["REPCOV_SAVE_WEIGHTS"] = "0"
     from . import models, run, train
     from .realword import corrupt_docs_real
 
+    from .textproc import corrupt_docs
+
     def corrupt(docs, rho, seed, forbidden):
+        if kind == "fresh":
+            return corrupt_docs(docs, rho, FRESH_SEED, forbidden)
         return corrupt_docs_real(docs, rho, seed, _state["words"])
     run.corrupt_docs = corrupt
 
@@ -53,7 +64,7 @@ def _patch():
 
     def file_stem(split, rho, seed):
         s = orig_stem(split, rho, seed)
-        return s + "_realword" if split == "test" and rho > 0 else s
+        return s + "_" + ("realword" if kind == "real" else "fresh") if split == "test" and rho > 0 else s
     embcache.file_stem = file_stem
 
     orig_fit_scratch, orig_fit_hf = train.fit_scratch, train.fit_hf
@@ -170,7 +181,8 @@ def done_keys(out: Path) -> set:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--results", default="results")
-    ap.add_argument("--out", default="results/runs_realword.jsonl")
+    ap.add_argument("--kind", choices=["real", "fresh"], default="real")
+    ap.add_argument("--out", default=None, help="default results/runs_realword.jsonl or runs_fresh.jsonl")
     ap.add_argument("--families", nargs="*", default=list(FAMILIES))
     ap.add_argument("--datasets", nargs="*", default=None)
     ap.add_argument("--per-cell", type=int, default=0, help="at most K runs per cell (0 = all)")
@@ -180,6 +192,8 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="only print the counts")
     a = ap.parse_args(argv)
 
+    a.out = a.out or str(Path(a.results) / ("runs_realword.jsonl" if a.kind == "real" else "runs_fresh.jsonl"))
+    corr = CORR if a.kind == "real" else FRESH_CORR
     rows = source_runs(Path(a.results), tuple(a.families), a.datasets)
     if a.full_only:
         rows = [r for r in rows if r.get("train_frac") == 1.0 and r.get("vocab_cap") is None]
@@ -199,7 +213,7 @@ def main(argv=None):
     from . import run
     from .realword import lexicon
     from .train import pick_device, setup_threads
-    _patch()
+    _patch(a.kind)
     device = pick_device(a.device)
     setup_threads(device)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -210,18 +224,19 @@ def main(argv=None):
         try:
             if ctx is None or ctx["name"] != cfg["dataset"]:
                 ctx = run.load_ctx(cfg["dataset"])
-                _state["words"] = [w for w, _, _ in lexicon(cfg["dataset"])["words"]]
+                if a.kind == "real":
+                    _state["words"] = [w for w, _, _ in lexicon(cfg["dataset"])["words"]]
             _state["path"] = src.get("weights_path") or None
             _state["skip"] = 2 if _state["path"] and src["rep_family"] in ("scratch", "bpe") else 0
-            n_used, zipf, res = run.execute(cfg, ctx, CORR, device)
+            n_used, zipf, res = run.execute(cfg, ctx, corr, device)
             new = run.result_rows(cfg, ctx, src["run_key"], n_used, zipf, res)
             status = "ok"
         except Exception as exc:  # record and go on
-            new = run.error_rows(cfg, ctx, src["run_key"], CORR, exc)
+            new = run.error_rows(cfg, ctx, src["run_key"], corr, exc)
             status, n_err = "error", n_err + 1
             print(f"ERROR {src['run_key'][:8]} {cfg['dataset']} {cfg['rep']} {cfg['model']}: {exc}", flush=True)
         for row in new:
-            row.update(corruption_kind="real", source_run_key=src["run_key"],
+            row.update(corruption_kind=a.kind, source_run_key=src["run_key"],
                        source_macro_f1=src.get("macro_f1"), weights_path=src.get("weights_path"))
         with open(out, "a", encoding="utf-8") as f:
             for row in new:
