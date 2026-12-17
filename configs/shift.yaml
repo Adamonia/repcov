@@ -1,0 +1,75 @@
+# Natural domain shifts (PROTOCOL item 16). Run with the shift data root:
+#   python -m repcov.run --grid configs/shift.yaml --data-root data\shift --out results\runs_shift.jsonl
+# Level -1 scores the source-domain test set (test_in); level 0 scores the target-domain test set.
+# The setups are those of the 17 contrasts of item 15 (analysis/factors.py), full training set only.
+
+defaults:
+  datasets: ["@local_datasets"]
+  corruption: [-1.0, 0.0]
+  train_frac: 1.0
+  seed: 0
+  emb_init_std: 1.0
+
+blocks:
+  - name: S_sparse
+    variants:
+      - {rep: tfidf_word, model: lr}
+      - {rep: tfidf_char, model: lr}
+      - {rep: counts_word, model: nb}
+    seed: [0]
+
+  - name: E1_pool
+    rep: word
+    model: pool
+    handling: [random_rows, unk_untrained, unk_trained, zero]
+    emb_init_std: [1.0, 0.02]
+    seed: [0, 1, 2]
+
+  - name: E3_cnn
+    rep: word
+    model: cnn
+    handling: [random_rows, unk_trained, zero]
+    emb_init_std: [1.0, 0.02]
+    seed: [0, 1, 2]
+
+  - name: E4_transformer
+    rep: word
+    model: transformer
+    heads: 4
+    handling: [random_rows, unk_untrained, unk_trained, zero]
+    emb_init_std: [1.0, 0.02]
+    seed: [0, 1, 2]
+
+  - name: E2_subword_pool
+    rep: word_subword
+    model: pool
+    handling: subword_compose
+    seed: [0, 1, 2]
+
+  - name: I2_vocab_cap
+    rep: word
+    variants:
+      - {model: pool}
+      - {model: transformer, heads: 4}
+    handling: [unk_trained, zero]
+    vocab_cap: [2000, 10000]
+    emb_init_std: 1.0
+    seed: [0, 1, 2]
+
+  - name: B1_bpe
+    rep: bpe
+    variants:
+      - {model: pool}
+      - {model: transformer, heads: 4}
+    bpe_vocab: [1000, 8000, 32000]
+    seed: [0, 1]
+
+  - name: P2_frozen
+    rep: ["@frozen_embedders"]
+    model: frozen_lr
+    seed: [0]
+
+  - name: P1_finetune
+    rep: ["@general_encoder"]
+    model: finetune
+    seed: [0, 1, 2]
