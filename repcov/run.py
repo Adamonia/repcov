@@ -561,7 +561,8 @@ def run_finetune(cfg, ctx, idx, corr, device):
     model, tok = load_hf_classifier(cfg["rep"], ctx["n_classes"])
     fit = fit_hf(model, tok, tr_texts, ctx["y"]["train"][idx], ctx["texts"]["dev"],
                  ctx["y"]["dev"], device=device, seed=seed, max_len=MAX_LEN,
-                 batch_size=FT_BATCH, max_epochs=FT_MAX_EPOCHS, patience=FT_PATIENCE)
+                 batch_size=FT_BATCH, max_epochs=FT_MAX_EPOCHS, patience=FT_PATIENCE,
+                 checkpoint=checkpoint_path(cfg))
     fn = cov.hf_encode_fn(tok)
     train_counter = cov.subword_variant(fn, tr_texts, MAX_LEN)["counter"]
     results = []
@@ -812,13 +813,51 @@ def fmt_time(s):
     return f"{s / 3600:.2f}h" if s > 3600 else f"{s / 60:.1f}min"
 
 
+def checkpoint_path(cfg) -> Path:
+    """Epoch checkpoint of a fine-tuning run (repcov.train.fit_hf). Deleted when the run's rows are written."""
+    from .train import checkpoint_dir
+    return checkpoint_dir() / f"{run_key(cfg)}.pt"
+
+
+def lock_file(path: Path):
+    """Exclusive lock on path, held while the returned file is open; None if another process holds it.
+
+    The operating system frees the lock when the process ends, also after a crash: no stale lock."""
+    f = open(path, "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+MAX_ERRORS_IN_A_ROW = 5  # then the GPU or the environment is broken: stop, do not mark every run as failed
+
+
 def run_grid(grid, out_path, datasets=None, device="auto", max_hours=None, root=None,
              timing=None, retry_errors=False, log=print):
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    lock = lock_file(out_path.with_name(out_path.name + ".lock"))
+    if lock is None:
+        raise RuntimeError(f"another run writes to {out_path}. Stop it first, or wait until it ends.")
+    try:
+        return _run_grid(grid, out_path, datasets, device, max_hours, root, timing, retry_errors, log)
+    finally:
+        lock.close()
+
+
+def _run_grid(grid, out_path, datasets, device, max_hours, root, timing, retry_errors, log):
     from .train import pick_device, setup_threads
     device = pick_device(device)
     setup_threads(device)
-    out_path = Path(out_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
     runs = expand_grid(grid, only_datasets=datasets, root=root)
     avail = {}
     for _, cfg, _ in runs:
@@ -838,8 +877,12 @@ def run_grid(grid, out_path, datasets=None, device="auto", max_hours=None, root=
     t_start = time.time()
     ctx = None
     spent_est = spent_real = 0.0
-    n_ok = n_err = 0
+    n_ok = n_err = in_a_row = 0
     for i, (name, cfg, corr) in enumerate(todo):
+        if in_a_row >= MAX_ERRORS_IN_A_ROW:
+            log(f"ERROR: stopped after {in_a_row} failed runs in a row. Fix the cause, then run again "
+                f"with --retry-errors.")
+            break
         if max_hours is not None and n_ok + n_err > 0 and (time.time() - t_start) / 3600 >= max_hours:
             log(f"Stopped: --max-hours {max_hours} reached.")
             break
@@ -852,11 +895,15 @@ def run_grid(grid, out_path, datasets=None, device="auto", max_hours=None, root=
             n_used, zipf, out = execute(cfg, ctx, corr, device)
             rows = result_rows(cfg, ctx, key, n_used, zipf, out)
             n_ok += 1
+            in_a_row = 0
         except Exception as exc:  # record the failure, go on
             rows = error_rows(cfg, ctx, key, corr, exc)
             n_err += 1
+            in_a_row += 1
             log(f"ERROR in run {key[:8]} ({cfg['dataset']} {cfg['rep']} {cfg['model']}): {exc}")
         append_rows(out_path, rows)
+        if rows and rows[0].get("status") != "error":
+            checkpoint_path(cfg).unlink(missing_ok=True)
         took = time.time() - t0
         spent_est += est[i]
         spent_real += took
