@@ -3,7 +3,8 @@ rem Step 73: natural domain shifts, stage B (PROTOCOL item 16).
 rem 1. Build the shift datasets in data\shift (needs internet: Hugging Face and the UCI repository).
 rem 2. Train on the source domain, score the source and the target test sets (configs\shift.yaml).
 rem 3. Analysis and the decision in analysis\out\shift_decision.md.
-rem Resumable: run it again after a stop, built pairs and done runs are skipped.
+rem Resumable at any time, also after a crash: built pairs and done runs are skipped, failed runs are run
+rem again, and a fine-tuning run goes on after its last finished epoch (checkpoints in %LOCALAPPDATA%\repcov).
 setlocal EnableExtensions
 cd /d "%~dp0..\.."
 set "ROOT=%CD%"
@@ -16,7 +17,7 @@ echo --- shift datasets ---
 "%PY%" data_prep\shifts.py
 if errorlevel 1 echo WARNING: a pair failed (see above). PROTOCOL item 16 b says which pair replaces it.
 echo --- training and scoring ---
-"%PY%" -m repcov.run --grid configs\shift.yaml --data-root "%ROOT%\data\shift" --out "%ROOT%\results\runs_shift.jsonl" --device auto
+"%PY%" -m repcov.run --grid configs\shift.yaml --data-root "%ROOT%\data\shift" --out "%ROOT%\results\runs_shift.jsonl" --device auto --retry-errors
 if errorlevel 1 goto :failed
 echo --- analysis and decision ---
 "%PY%" -m analysis.shift --shift "%ROOT%\results\runs_shift.jsonl" --results "%ROOT%\results" --out "%ROOT%\analysis\out"

@@ -175,12 +175,13 @@ TWEET_TOPICS = ["arts_&_culture", "business_&_entrepreneurs", "pop_culture", "da
 def tweet_topic(year):
     # The Hub repo has a loading script, which new versions of "datasets" refuse. Read its JSON-lines files.
     from huggingface_hub import hf_hub_download
+    from huggingface_hub.utils import EntryNotFoundError
     repo = "cardiffnlp/tweet_topic_single"
 
     def part(split):  # only the test split of the target year is used
         try:
             path = hf_hub_download(repo, f"dataset/split_temporal/{split}.single.json", repo_type="dataset")
-        except Exception:
+        except EntryNotFoundError:  # a split that is not in the repo; a network error stops the pair
             if split.startswith("test"):
                 raise
             return []
