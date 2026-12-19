@@ -75,7 +75,9 @@ def perm_spearman(x, y, n=N_PERM, seed=0):
 
 def losses(shift: pd.DataFrame) -> pd.DataFrame:
     """Loss under shift per setup family and pair (mean over directions, seeds and setups)."""
-    d = shift[shift.corruption.isin([IN_DOMAIN, TARGET])]
+    d = shift[shift.corruption.isin([IN_DOMAIN, TARGET])].copy()
+    large = d.rep.astype(str).str.contains("Embedding-4B")  # stage C embedder: its own row, so "frozen" stays as in B
+    d.loc[large, "rep_family"] = "frozen_4b"
     g = d.groupby(["dataset", "rep_family", "run_key", "corruption"]).macro_f1.mean().unstack("corruption")
     g = g.dropna()
     g["loss"] = g[IN_DOMAIN] - g[TARGET]
@@ -100,6 +102,11 @@ def decision(t: pd.DataFrame, table4: pd.DataFrame) -> tuple[str, list[str]]:
              f"{fmt_p(p)} ({N_PERM:,} permutations).",
              f"Same sign: {same} of {len(m)} contrasts.",
              f"Decision: {verdict}. Rule: TRANSFER if rho > 0 with p < {ALPHA}."]
+    if "robust_p_holm" in t:
+        sig = t[t.robust_p_holm < ALPHA]
+        lines.append(f"Contrasts with Holm p < {ALPHA} (confirmatory in stage C, 13 pairs): "
+                     + ("; ".join(f"{r.contrast} {r.robust:+.3f} (p = {fmt_p(r.robust_p_holm)})"
+                                  for r in sig.itertuples()) or "none") + ".")
     return verdict, lines
 
 

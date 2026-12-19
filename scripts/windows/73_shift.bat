@@ -1,5 +1,5 @@
 @echo off
-rem Step 73: natural domain shifts, stage B (PROTOCOL item 16).
+rem Step 73: natural domain shifts (PROTOCOL item 16). Stage B by default; set STAGE=C for stage C (adds pairs).
 rem 1. Build the shift datasets in data\shift (needs internet: Hugging Face and the UCI repository).
 rem 2. Train on the source domain, score the source and the target test sets (configs\shift.yaml).
 rem 3. Analysis and the decision in analysis\out\shift_decision.md.
@@ -14,7 +14,8 @@ echo === Step 73: natural domain shifts ===
 if not exist "%PY%" goto :no_venv
 if exist "%VENV%\Scripts\activate.bat" call "%VENV%\Scripts\activate.bat"
 echo --- shift datasets ---
-"%PY%" data_prep\shifts.py
+if not defined STAGE set "STAGE=B"
+"%PY%" data_prep\shifts.py --stage %STAGE%
 if errorlevel 1 echo WARNING: a pair failed (see above). PROTOCOL item 16 b says which pair replaces it.
 echo --- training and scoring ---
 "%PY%" -m repcov.run --grid configs\shift.yaml --data-root "%ROOT%\data\shift" --out "%ROOT%\results\runs_shift.jsonl" --device auto --retry-errors

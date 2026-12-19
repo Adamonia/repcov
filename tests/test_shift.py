@@ -65,7 +65,7 @@ def test_shift_grid_has_the_planned_runs():
                                                           "qwen3_embedding_0_6b", "bge_base_en_v1_5",
                                                           "multilingual_e5_base")]}
     runs = run.expand_grid(g, registry=reg)
-    assert len(runs) == 113 and all(levels == [-1.0, 0.0] for _, _, levels in runs)
+    assert len(runs) == 114 and all(levels == [-1.0, 0.0] for _, _, levels in runs)
 
 
 def test_write_shift_dedupes_and_writes_meta(tmp_path):
