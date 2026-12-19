@@ -241,6 +241,103 @@ def phrasebank():
                   te, f"https://huggingface.co/datasets/{repo}")
 
 
+# ------------------------------------------------------------------ domains of stage C
+
+AMAZON_REPO = "datasets/McAuley-Lab/Amazon-Reviews-2023/raw/review_categories"
+AMAZON_LINES = 200000  # lines read from the start of each category file (PROTOCOL item 16 f)
+_amazon_cats = []
+
+
+def amazon_categories():
+    """The 8 largest review categories of Amazon Reviews 2023 by file size, largest first ("Unknown" left out)."""
+    if not _amazon_cats:
+        from huggingface_hub import HfFileSystem
+        files = [f for f in HfFileSystem().ls(AMAZON_REPO, detail=True) if f["name"].endswith(".jsonl")]
+        files = [f for f in files if not f["name"].split("/")[-1].startswith("Unknown")]
+        files.sort(key=lambda f: -f["size"])
+        _amazon_cats.extend(f["name"].split("/")[-1][:-6] for f in files[:8])
+        print("Amazon categories by size:", ", ".join(_amazon_cats), flush=True)
+    return _amazon_cats
+
+
+def stars5(r):
+    r = int(round(float(r)))
+    return "negative" if r <= 2 else ("neutral" if r == 3 else "positive")
+
+
+def amazon(rank):
+    """Category of size rank 1-8: title + text, stars 1-2 negative, 3 neutral, 4-5 positive."""
+    from huggingface_hub import HfFileSystem
+    cat = amazon_categories()[rank - 1]
+    texts, labels = [], []
+    with HfFileSystem().open(f"{AMAZON_REPO}/{cat}.jsonl", "rb", block_size=2 ** 22) as f:
+        for i, line in enumerate(f):
+            if i >= AMAZON_LINES:
+                break
+            r = json.loads(line)
+            texts.append(". ".join(x for x in (str(r.get("title") or "").strip(), str(r.get("text") or "").strip()) if x))
+            labels.append(stars5(r["rating"]))
+    rs = rows(texts, labels, cat)
+    seen, uniq = set(), []
+    for r in rs:  # the same text twice in one category would leak from train into test
+        if r["text"] not in seen:
+            seen.add(r["text"])
+            uniq.append(r)
+    tr, dv, te = three_way(sample(uniq, 30000))
+    return Domain(f"amazon_{cat.lower()}", "en", f"Amazon reviews: {cat}", SENTIMENT3, tr, dv, te,
+                  "https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023")
+
+
+def _read_table(path):
+    import pandas as pd
+    if path.endswith(".parquet"):
+        return pd.read_parquet(path)
+    if path.endswith(".jsonl") or path.endswith(".json"):
+        return pd.read_json(path, lines=True)
+    return pd.read_csv(path, sep="\t" if path.endswith(".tsv") else ",")
+
+
+def allegro():
+    """Allegro reviews (KLEJ): stars 1-2 negative, 4-5 positive, 3 left out."""
+    from huggingface_hub import hf_hub_download, list_repo_files
+    repo = "allegro/klej-allegro-reviews"
+    files = [f for f in list_repo_files(repo, repo_type="dataset") if f.split(".")[-1] in ("parquet", "csv", "tsv", "jsonl")]
+    parts = {}
+    for f in files:
+        low = f.lower().split("/")[-1]
+        split = "train" if "train" in low else ("dev" if ("dev" in low or "valid" in low) else ("test" if "test" in low else None))
+        if split:
+            df = _read_table(hf_hub_download(repo, f, repo_type="dataset"))
+            parts.setdefault(split, []).append(df)
+    import pandas as pd
+    out = {}
+    for split, dfs in parts.items():
+        df = pd.concat(dfs)
+        if "rating" not in df or df["rating"].isna().all():
+            continue  # a test split without labels
+        df = df[df["rating"].round() != 3]
+        out[split] = rows(df["text"], ["negative" if r <= 2.5 else "positive" for r in df["rating"]], split)
+    if "train" not in out:
+        raise RuntimeError(f"no labelled training data in {repo}: {files}")
+    if "test" not in out:
+        out["train"], out["test"] = split_off(out["train"], 0.1)
+    if "dev" not in out:
+        out["train"], out["dev"] = split_off(out["train"], 0.1)
+    return Domain("allegro", "pl", "e-commerce reviews (Allegro)", ["negative", "positive"], out["train"],
+                  out["dev"], out["test"], f"https://huggingface.co/datasets/{repo}")
+
+
+def polemo_in_binary():
+    """PolEmo 2.0-IN: minus_m negative, plus_m positive, the other labels left out."""
+    meta, s = processed("polemo2_in")
+    m = {"__label__meta_minus_m": "negative", "__label__meta_plus_m": "positive"}
+
+    def part(split):
+        return [dict(r, label=m[r["label"]]) for r in s[split] if r["label"] in m]
+    return Domain("polemo_in_bin", "pl", "medicine and hotel reviews (PolEmo 2.0-IN)", ["negative", "positive"],
+                  part("train"), part("dev"), part("test"), meta.get("source_url"))
+
+
 # pair id -> (stage, side A, side B, both directions?)
 PAIRS = {
     "reviews_en": ("B", imdb, yelp, True),
@@ -250,6 +347,12 @@ PAIRS = {
     "tweet_time": ("B", lambda: tweet_topic(2020), lambda: tweet_topic(2021), False),
     "ng_comp_rec": ("B", lambda: newsgroups("comp_rec_a"), lambda: newsgroups("comp_rec_b"), True),
     "finance": ("B", fin_tweets, phrasebank, True),
+    "amazon_r12": ("C", lambda: amazon(1), lambda: amazon(2), True),
+    "amazon_r34": ("C", lambda: amazon(3), lambda: amazon(4), True),
+    "amazon_r56": ("C", lambda: amazon(5), lambda: amazon(6), True),
+    "amazon_r78": ("C", lambda: amazon(7), lambda: amazon(8), True),
+    "reviews_pl_shop": ("C", allegro, polemo_in_binary, True),
+    "ng_sci_talk": ("C", lambda: newsgroups("sci_talk_a"), lambda: newsgroups("sci_talk_b"), True),
 }
 
 
