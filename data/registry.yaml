@@ -430,6 +430,18 @@ models:
     verified_url: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
     notes: "Safetensors. About 1.2 GB in fp16, fits 24 GB at batch 64 and length 256 with a wide margin. Output dimension up to 1024."
 
+  - name: qwen3_embedding_4b
+    hf_id: Qwen/Qwen3-Embedding-4B
+    kind: embedding
+    domain: general_multilingual
+    params: "about 4B (card)"
+    max_len: "32768 (use 256)"
+    pooling_or_prompt: "as Qwen3-Embedding-0.6B: last-token pooling, L2 normalize, no prompt for documents"
+    license: apache-2.0
+    verified_url: https://huggingface.co/Qwen/Qwen3-Embedding-4B
+    dtype: float16
+    notes: "Larger frozen embedder of the shift study, stage C (PROTOCOL item 16 e). Loaded in float16 on CUDA (about 8 GB)."
+
   - name: bge_base_en_v1_5
     hf_id: BAAI/bge-base-en-v1.5
     kind: embedding

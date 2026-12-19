@@ -73,3 +73,8 @@ blocks:
     rep: ["@general_encoder"]
     model: finetune
     seed: [0, 1, 2]
+
+  - name: P3_frozen_large  # stage C (PROTOCOL item 16 e): one larger frozen embedder on all pairs
+    rep: Qwen/Qwen3-Embedding-4B
+    model: frozen_lr
+    seed: [0]

@@ -598,12 +598,16 @@ def run_frozen(cfg, ctx, idx, corr, device):
     from .train import track_memory
     seed, mid, name = cfg["seed"], cfg["rep"], ctx["name"]
     prefix = pairing.prefix_for(load_registry(), mid)
+    try:
+        dtype = pairing.model_entry(load_registry(), mid).get("dtype")
+    except KeyError:
+        dtype = None
     holder, peak = {}, [0.0]
 
     def embedder(texts):
         def fn():
             if "enc" not in holder:
-                holder["enc"] = load_sentence_encoder(mid, device)
+                holder["enc"] = load_sentence_encoder(mid, device, dtype)
                 embcache.update_info(name, mid, n_params=int(
                     sum(p.numel() for p in holder["enc"].parameters())))
             with track_memory(device) as mem:

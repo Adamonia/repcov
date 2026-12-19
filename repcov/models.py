@@ -250,8 +250,12 @@ def load_hf_classifier(model_path: str, n_classes: int):
     return model, tok
 
 
-def load_sentence_encoder(model_path: str, device: str = "cpu"):
+def load_sentence_encoder(model_path: str, device: str = "cpu", dtype: str | None = None):
+    """dtype "float16" loads the weights in half precision on CUDA (registry field 'dtype'); else float32."""
     from sentence_transformers import SentenceTransformer
+    if dtype == "float16" and str(device).startswith("cuda"):
+        import torch
+        return SentenceTransformer(model_path, device=device, model_kwargs={"torch_dtype": torch.float16})
     return SentenceTransformer(model_path, device=device)
 
 
