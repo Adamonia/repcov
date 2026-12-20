@@ -338,6 +338,139 @@ def polemo_in_binary():
                   part("train"), part("dev"), part("test"), meta.get("source_url"))
 
 
+# ------------------------------------------------------------------ domains of stage D (PROTOCOL item 18)
+
+def _big(rs, n=60000):
+    """Stratified sample before splitting, so very large corpora stay fast."""
+    return sample(rs, n) if len(rs) > n else rs
+
+
+def _three(rs):
+    return three_way(_big(rs))
+
+
+def sms_spam():
+    d = hf("ucirvine/sms_spam")["train"]
+    tr, dv, te = _three(rows(d["sms"], ["spam" if x == 1 else "ham" for x in d["label"]], "sms"))
+    return Domain("sms", "en", "SMS messages", ["ham", "spam"], tr, dv, te, "https://huggingface.co/datasets/ucirvine/sms_spam")
+
+
+def enron_spam():
+    d = hf("SetFit/enron_spam")
+    lab = lambda s: ["spam" if x == 1 else "ham" for x in s["label"]]
+    tr, dv = split_off(_big(rows(d["train"]["text"], lab(d["train"]), "enron-train")), 0.1)
+    te = rows(d["test"]["text"], lab(d["test"]), "enron-test")
+    return Domain("enron", "en", "e-mail (Enron)", ["ham", "spam"], tr, dv, te, "https://huggingface.co/datasets/SetFit/enron_spam")
+
+
+def wiki_toxic():
+    # The Hub repo has a loading script, which new versions of "datasets" refuse. Read its CSV files.
+    from huggingface_hub import hf_hub_download
+    out = {}
+    for split in ("train", "validation", "test"):
+        t = _read_table(hf_hub_download("OxAISH-AL-LLM/wiki_toxic", f"{split}.csv", repo_type="dataset"))
+        col = "comment_text" if "comment_text" in t.columns else "text"
+        out[split] = _big(rows(t[col], ["toxic" if int(x) == 1 else "non-toxic" for x in t["label"]], f"wiki-{split}"))
+    return Domain("wiki_talk", "en", "Wikipedia talk comments", ["non-toxic", "toxic"], out["train"],
+                  out["validation"], out["test"], "https://huggingface.co/datasets/OxAISH-AL-LLM/wiki_toxic")
+
+
+def civil_comments():
+    d = hf("SetFit/toxic_conversations")
+    lab = lambda s: ["toxic" if x == 1 else "non-toxic" for x in s["label"]]
+    tr, dv = split_off(_big(rows(d["train"]["text"], lab(d["train"]), "civil-train")), 0.1)
+    te = _big(rows(d["test"]["text"], lab(d["test"]), "civil-test"))
+    return Domain("civil", "en", "news-site comments (Civil Comments)", ["non-toxic", "toxic"], tr, dv, te,
+                  "https://huggingface.co/datasets/SetFit/toxic_conversations")
+
+
+def tweet_eval(config, names):
+    from datasets import load_dataset
+    d = load_dataset("cardiffnlp/tweet_eval", config)
+    part = lambda s: rows(d[s]["text"], [names[x] for x in d[s]["label"]], f"te-{config}-{s}")
+    return Domain(f"tweets_{config}", "en", f"tweets (TweetEval {config})", names, part("train"), part("validation"),
+                  part("test"), "https://huggingface.co/datasets/cardiffnlp/tweet_eval")
+
+
+def measuring_hate():
+    df = hf("ucberkeley-dlab/measuring-hate-speech")["train"].to_pandas()
+    df = df.groupby("comment_id", sort=True).agg(text=("text", "first"), score=("hate_speech_score", "first"))
+    rs = rows(df.text, ["hate" if x > 0.5 else "non-hate" for x in df.score], "mhs")
+    tr, dv, te = _three(rs)
+    return Domain("mhs", "en", "social media comments (Measuring Hate Speech)", ["non-hate", "hate"], tr, dv, te,
+                  "https://huggingface.co/datasets/ucberkeley-dlab/measuring-hate-speech")
+
+
+NLI = ["entailment", "neutral", "contradiction"]
+
+
+def mnli(genre):
+    d = hf("nyu-mll/multi_nli")
+
+    def part(split):
+        s = d[split].filter(lambda x: x["genre"] == genre and x["label"] in (0, 1, 2))
+        return [{"id": f"mnli-{genre}-{split}-{i}", "text": clean(p) + "\n" + clean(h), "label": NLI[y]}
+                for i, (p, h, y) in enumerate(zip(s["premise"], s["hypothesis"], s["label"]))]
+    tr, dv = split_off(_big(part("train"), 40000), 0.1)
+    return Domain(f"mnli_{genre}", "en", f"MultiNLI {genre}", NLI, tr, dv, part("validation_matched"),
+                  "https://huggingface.co/datasets/nyu-mll/multi_nli")
+
+
+def app_reviews():
+    d = hf("sealuzh/app_reviews")["train"]
+    lab = ["negative" if x <= 2 else ("neutral" if x == 3 else "positive") for x in d["star"]]
+    tr, dv, te = _three(rows(d["review"], lab, "app"))
+    return Domain("app_reviews", "en", "app-store reviews", SENTIMENT3, tr, dv, te,
+                  "https://huggingface.co/datasets/sealuzh/app_reviews")
+
+
+NEWS4 = ["World", "Sports", "Business", "Sci/Tech"]
+HUFF4 = {"WORLD NEWS": "World", "WORLDPOST": "World", "THE WORLDPOST": "World", "SPORTS": "Sports",
+         "BUSINESS": "Business", "TECH": "Sci/Tech", "SCIENCE": "Sci/Tech"}
+
+
+def ag_news():
+    d = hf("fancyzhx/ag_news")
+    part = lambda s: rows(d[s]["text"], [NEWS4[x] for x in d[s]["label"]], f"ag-{s}")
+    tr, dv = split_off(_big(part("train")), 0.1)
+    return Domain("ag_news", "en", "news wire (AG News)", NEWS4, tr, dv, part("test"),
+                  "https://huggingface.co/datasets/fancyzhx/ag_news")
+
+
+def _huffpost():
+    d = hf("heegyu/news-category-dataset")["train"]
+    return [(str(h or "") + ". " + str(s or ""), c, str(t)[:4])
+            for h, s, c, t in zip(d["headline"], d["short_description"], d["category"], d["date"])]
+
+
+def huffpost4():
+    recs = [(t, HUFF4[c]) for t, c, _ in _huffpost() if c in HUFF4]
+    tr, dv, te = _three(rows([t for t, _ in recs], [c for _, c in recs], "huff4"))
+    return Domain("huffpost", "en", "news (HuffPost)", NEWS4, tr, dv, te,
+                  "https://huggingface.co/datasets/heegyu/news-category-dataset")
+
+
+HUFF_PERIODS = {"2012_2014": ("2012", "2013", "2014"), "2016_2018": ("2016", "2017", "2018")}
+
+
+def huff_categories():
+    """Categories with at least 1,500 articles in both periods, at most the 8 largest by total (item 18)."""
+    from collections import Counter
+    recs = _huffpost()
+    cnt = {p: Counter(c for _, c, y in recs if y in ys) for p, ys in HUFF_PERIODS.items()}
+    both = [c for c in cnt["2012_2014"] if all(cnt[p][c] >= 1500 for p in cnt)]
+    return sorted(sorted(both, key=lambda c: -(cnt["2012_2014"][c] + cnt["2016_2018"][c]))[:8]), recs
+
+
+def huff_period(period):
+    cats, recs = huff_categories()
+    ys = HUFF_PERIODS[period]
+    sel = [(t, c) for t, c, y in recs if y in ys and c in cats]
+    tr, dv, te = _three(rows([t for t, _ in sel], [c for _, c in sel], f"huff-{period}"))
+    return Domain(f"huffpost_{period}", "en", f"news (HuffPost {period.replace('_', '-')})", cats, tr, dv, te,
+                  "https://huggingface.co/datasets/heegyu/news-category-dataset")
+
+
 # pair id -> (stage, side A, side B, both directions?)
 PAIRS = {
     "reviews_en": ("B", imdb, yelp, True),
@@ -353,6 +486,14 @@ PAIRS = {
     "amazon_r78": ("C", lambda: amazon(7), lambda: amazon(8), True),
     "reviews_pl_shop": ("C", allegro, polemo_in_binary, True),
     "ng_sci_talk": ("C", lambda: newsgroups("sci_talk_a"), lambda: newsgroups("sci_talk_b"), True),
+    "spam": ("D", sms_spam, enron_spam, True),
+    "toxicity": ("D", wiki_toxic, civil_comments, True),
+    "hate": ("D", lambda: tweet_eval("hate", ["non-hate", "hate"]), measuring_hate, True),
+    "nli_fic_gov": ("D", lambda: mnli("fiction"), lambda: mnli("government"), True),
+    "nli_tel_trav": ("D", lambda: mnli("telephone"), lambda: mnli("travel"), True),
+    "sentiment_apps": ("D", lambda: tweet_eval("sentiment", SENTIMENT3), app_reviews, True),
+    "news_topic": ("D", ag_news, huffpost4, True),
+    "news_time": ("D", lambda: huff_period("2012_2014"), lambda: huff_period("2016_2018"), True),
 }
 
 
@@ -425,13 +566,16 @@ def main(argv=None):
     ap.add_argument("--stage", default="B")
     ap.add_argument("--only", default=None, help="comma-separated pair ids")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--out", default=OUT, help="output folder (stage D: data/shift_d)")
+    ap.add_argument("--exact", action="store_true", help="only the pairs of this stage")
     a = ap.parse_args(argv)
-    pairs = [p for p, v in PAIRS.items() if v[0] <= a.stage] if not a.only else a.only.split(",")
+    keep = (lambda v: v[0] == a.stage) if a.exact else (lambda v: v[0] <= a.stage)
+    pairs = [p for p, v in PAIRS.items() if keep(v)] if not a.only else a.only.split(",")
     if a.list:
         for p in pairs:
             print(p, PAIRS[p][0], "both directions" if PAIRS[p][3] else "one direction")
         return 0
-    _, failed = build(pairs)
+    _, failed = build(pairs, a.out)
     return 1 if failed else 0
 
 
