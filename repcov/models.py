@@ -245,8 +245,20 @@ def bpe_ids(tok, texts, max_len: int = 256) -> list[list[int]]:
 
 def load_hf_classifier(model_path: str, n_classes: int):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(model_path, use_fast=True)
-    model = AutoModelForSequenceClassification.from_pretrained(model_path, num_labels=n_classes)
+    from .pairing import RANDOM_PREFIX
+    path = model_path[len(RANDOM_PREFIX):] if model_path.startswith(RANDOM_PREFIX) else model_path
+    tok = AutoTokenizer.from_pretrained(path, use_fast=True)
+    if model_path.startswith(RANDOM_PREFIX):  # no pretraining: same architecture, random weights
+        from transformers import AutoConfig
+        model = AutoModelForSequenceClassification.from_config(AutoConfig.from_pretrained(path, num_labels=n_classes))
+    else:
+        model = AutoModelForSequenceClassification.from_pretrained(path, num_labels=n_classes)
+    if tok.pad_token is None:  # decoder LLMs
+        tok.pad_token = tok.eos_token
+    if model.config.pad_token_id is None:
+        model.config.pad_token_id = tok.pad_token_id
+    if getattr(model.config, "is_decoder", False) or "qwen" in path.lower():
+        model.gradient_checkpointing_enable()  # fits batch 32 x 256 on 24 GB
     return model, tok
 
 

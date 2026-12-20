@@ -463,3 +463,30 @@ models:
     license: mit
     verified_url: https://huggingface.co/intfloat/multilingual-e5-base
     notes: "Use for Polish data. Languages: 100 (from xlm-roberta)."
+
+  # Review round (PROTOCOL item 17). The ids are checked by scripts/windows/74_modern.bat before the runs
+  # (the preflight loads each tokenizer and config); a failed load stops the step.
+  - name: modernbert_base
+    hf_id: answerdotai/ModernBERT-base
+    kind: encoder
+    domain: general_en
+    params: "about 150M"
+    notes: "Needs transformers >= 4.48. English and code. Fine-tuned with the FT rule (lr 2e-5, up to 10 epochs)."
+  - name: deberta_v3_base
+    hf_id: microsoft/deberta-v3-base
+    kind: encoder
+    domain: general_en
+    params: "about 184M (86M backbone + 98M embedding)"
+    notes: "Tokenizer needs sentencepiece (installed by the preflight)."
+  - name: mdeberta_v3_base
+    hf_id: microsoft/mdeberta-v3-base
+    kind: encoder
+    domain: general_multilingual
+    params: "about 278M"
+    notes: "Used for the Polish datasets (ModernBERT has no Polish)."
+  - name: qwen3_0_6b
+    hf_id: Qwen/Qwen3-0.6B
+    kind: decoder_llm
+    domain: general_multilingual
+    params: "about 0.6B"
+    notes: "Decoder LLM with a classification head on the last token (AutoModelForSequenceClassification), full fine-tuning with the FT rule, gradient checkpointing. Needs transformers >= 4.51."

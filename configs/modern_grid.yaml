@@ -1,0 +1,19 @@
+# Review round (PROTOCOL item 17): the 22 datasets for the new encoders, clean text and pseudo-words. Same rules as
+# configs/grid_pc.yaml (block P1); one seed. Run per block (scripts/windows/74_modern.bat sets the order).
+defaults:
+  datasets: ["@all_datasets"]
+  corruption: [0.0, 0.1, 0.2]
+  train_frac: 1.0
+  seed: 0
+  emb_init_std: 1.0
+
+blocks:
+  - name: M0_random      # the general encoder from random weights: separates pretraining from architecture
+    rep: ["@random_general"]
+    model: finetune
+  - name: M1_modern      # ModernBERT-base and DeBERTa-v3-base (en), mDeBERTa-v3-base (pl)
+    rep: ["@modern_encoders"]
+    model: finetune
+  - name: M2_llm         # decoder LLM Qwen3-0.6B, fine-tuned
+    rep: ["@decoder_llm"]
+    model: finetune

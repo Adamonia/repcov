@@ -9,6 +9,10 @@ BERT_EN = "bert_base_uncased"
 FROZEN = {"en": ["qwen3_embedding_0_6b", "bge_base_en_v1_5"],
           "pl": ["qwen3_embedding_0_6b", "multilingual_e5_base"]}
 POLISH_ENCODER = "herbert_base_cased"
+# Review round (PROTOCOL item 17): newer encoders, one decoder LLM, and the general encoder from random weights.
+MODERN = {"en": ["modernbert_base", "deberta_v3_base"], "pl": ["mdeberta_v3_base"]}  # ModernBERT is English only
+DECODER_LLM = "qwen3_0_6b"
+RANDOM_PREFIX = "random:"  # same architecture and tokenizer, weights from random initialisation
 # First rule that matches a keyword in the dataset domain wins. No match: no domain encoder.
 DOMAIN_RULES = [
     (("legal",), "legal_bert"),
@@ -68,12 +72,19 @@ def models_for(token: str, domain, language, registry: dict) -> list[str]:
     if token == "@domain_encoder":
         name = domain_encoder_name(domain, language)
         return [model_id(registry, name)] if name else []
+    if token == "@random_general":
+        return [RANDOM_PREFIX + model_id(registry, GENERAL_ENCODER[lang])]
+    if token == "@modern_encoders":
+        return [model_id(registry, n) for n in MODERN[lang]]
+    if token == "@decoder_llm":
+        return [model_id(registry, DECODER_LLM)]
     if token == "@frozen_embedders":
         return [model_id(registry, n) for n in FROZEN[lang]]
     raise ValueError(f"unknown model token: {token}")
 
 
-MODEL_TOKENS = ("@general_encoder", "@bert_base_en", "@domain_encoder", "@frozen_embedders")
+MODEL_TOKENS = ("@general_encoder", "@bert_base_en", "@domain_encoder", "@frozen_embedders",
+                "@random_general", "@modern_encoders", "@decoder_llm")
 
 
 def dataset_info(name: str, registry: dict, root=None) -> dict:

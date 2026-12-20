@@ -65,6 +65,8 @@ DEFAULT_N_TRAIN = 20000  # assumed size of a dataset that is not on disk (for --
 
 def family_of(cfg: dict) -> str:
     fam = FAMILY[cfg["model"]]
+    if str(cfg.get("rep") or "").startswith("random:"):
+        fam = "random_init"
     if fam == "scratch" and cfg["rep"] == "bpe":
         return "bpe"
     return fam
@@ -78,7 +80,7 @@ def normalize(cfg: dict) -> dict:
     fam = family_of(c)
     c["train_frac"] = float(1.0 if c["train_frac"] is None else c["train_frac"])
     c["seed"] = int(c["seed"] or 0)
-    if fam in ("sparse", "pretrained", "frozen"):
+    if fam in ("sparse", "pretrained", "frozen", "random_init"):
         for k in ("handling", "heads", "layers", "vocab_cap", "bpe_vocab", "emb_init_std", "lr"):
             c[k] = None
         if fam in ("sparse", "frozen") and c["train_frac"] >= 1.0:
@@ -113,6 +115,8 @@ FT_RULE = "v2_max10ep_p2"
 FT_MAX_EPOCHS = 10
 FT_PATIENCE = 2
 FT_BATCH = 32
+FT_LR = 2e-5
+FT_LR_RANDOM = 1e-4  # random weights need a larger step (PROTOCOL item 17)
 
 
 def canonical_json(cfg: dict) -> str:
@@ -562,6 +566,7 @@ def run_finetune(cfg, ctx, idx, corr, device):
     fit = fit_hf(model, tok, tr_texts, ctx["y"]["train"][idx], ctx["texts"]["dev"],
                  ctx["y"]["dev"], device=device, seed=seed, max_len=MAX_LEN,
                  batch_size=FT_BATCH, max_epochs=FT_MAX_EPOCHS, patience=FT_PATIENCE,
+                 lr=FT_LR_RANDOM if str(cfg["rep"]).startswith("random:") else FT_LR,
                  checkpoint=checkpoint_path(cfg))
     fn = cov.hf_encode_fn(tok)
     train_counter = cov.subword_variant(fn, tr_texts, MAX_LEN)["counter"]
@@ -679,7 +684,7 @@ def execute(cfg, ctx, corr, device):
         out = run_word(cfg, ctx, idx, corr, device)
     elif fam == "bpe":
         out = run_bpe(cfg, ctx, idx, corr, device)
-    elif fam == "pretrained":
+    elif fam in ("pretrained", "random_init"):
         out = run_finetune(cfg, ctx, idx, corr, device)
     else:
         out = run_frozen(cfg, ctx, idx, corr, device)

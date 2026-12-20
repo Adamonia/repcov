@@ -65,7 +65,8 @@ def _cfg_label(r):
     return s
 
 
-NON_GRID_FILES = {"mechanism.jsonl", "masking.jsonl", "runs_shift.jsonl"}  # not rows of the main grid (shift: item 16)
+NON_GRID_FILES = {"mechanism.jsonl", "masking.jsonl", "runs_shift.jsonl", "runs_modern.jsonl",
+                  "runs_shift_modern.jsonl"}  # not rows of the main grid (shift: item 16)
 
 
 def load_results(path, kind="pseudo"):
