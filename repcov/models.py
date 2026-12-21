@@ -252,7 +252,9 @@ def load_hf_classifier(model_path: str, n_classes: int):
         from transformers import AutoConfig
         model = AutoModelForSequenceClassification.from_config(AutoConfig.from_pretrained(path, num_labels=n_classes))
     else:
-        model = AutoModelForSequenceClassification.from_pretrained(path, num_labels=n_classes)
+        import torch
+        # float32 master weights: some checkpoints (Qwen3) load as bfloat16, which the fp16 GradScaler refuses
+        model = AutoModelForSequenceClassification.from_pretrained(path, num_labels=n_classes, torch_dtype=torch.float32)
     if tok.pad_token is None:  # decoder LLMs
         tok.pad_token = tok.eos_token
     if model.config.pad_token_id is None:
