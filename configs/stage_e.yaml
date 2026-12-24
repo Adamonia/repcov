@@ -1,0 +1,33 @@
+# New domain pairs (PROTOCOL item 19). Run with --data-root data\shift_e. Level -1 = source test set, level 0 = target.
+defaults:
+  datasets: ["@local_datasets"]
+  corruption: [-1.0, 0.0]
+  train_frac: 1.0
+  seed: 0
+  emb_init_std: 0.02
+
+blocks:
+  - name: E1_transformer   # setup A of the primary test: the small Transformer of the contrasts
+    rep: word
+    model: transformer
+    heads: 4
+    handling: zero
+    seed: [0, 1, 2]
+
+  - name: E2_encoder       # setup B of the primary test: the pretrained general encoder
+    rep: ["@general_encoder"]
+    model: finetune
+    seed: [0, 1, 2]
+
+  - name: E3_reference     # cheap models without pretraining, only for the fit of effective robustness
+    variants:
+      - {rep: tfidf_word, model: lr}
+      - {rep: tfidf_char, model: lr}
+      - {rep: counts_word, model: nb}
+      - {rep: word, model: pool, handling: zero}
+      - {rep: word, model: pool, handling: unk_trained}
+      - {rep: word, model: cnn, handling: zero}
+      - {rep: word, model: transformer, heads: 4, handling: unk_trained}
+      - {rep: bpe, model: pool, bpe_vocab: 8000, emb_init_std: 1.0}
+      - {rep: bpe, model: transformer, heads: 4, bpe_vocab: 8000, emb_init_std: 1.0}
+      - {rep: bpe, model: transformer, heads: 4, bpe_vocab: 1000, emb_init_std: 1.0}
