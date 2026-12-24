@@ -1,0 +1,15 @@
+# Learning rate of the encoder with random weights (PROTOCOL item 19). Source domains of old pairs where the first
+# recipe stayed at the majority class. Only the development macro-F1 is used. Run with --data-root data\shift.
+defaults:
+  datasets: [amazon_r34__amazon_books__to__amazon_electronics, finance__fin_tweets__to__phrasebank,
+             drugs__druglib__to__drugs_com, amazon_r12__amazon_clothing_shoes_and_jewelry__to__amazon_home_and_kitchen]
+  corruption: [-1.0]
+  train_frac: 1.0
+  seed: 0
+
+blocks:
+  - name: R0_pilot
+    model: finetune
+    rep: ["random:lr=1e-5,ep=30,p=8:FacebookAI/roberta-base",
+          "random:lr=3e-5,ep=30,p=8:FacebookAI/roberta-base",
+          "random:lr=1e-4,ep=30,p=8:FacebookAI/roberta-base"]

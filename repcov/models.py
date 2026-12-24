@@ -245,8 +245,8 @@ def bpe_ids(tok, texts, max_len: int = 256) -> list[list[int]]:
 
 def load_hf_classifier(model_path: str, n_classes: int):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    from .pairing import RANDOM_PREFIX
-    path = model_path[len(RANDOM_PREFIX):] if model_path.startswith(RANDOM_PREFIX) else model_path
+    from .pairing import RANDOM_PREFIX, split_random
+    path = split_random(model_path)[1]
     tok = AutoTokenizer.from_pretrained(path, use_fast=True)
     if model_path.startswith(RANDOM_PREFIX):  # no pretraining: same architecture, random weights
         from transformers import AutoConfig

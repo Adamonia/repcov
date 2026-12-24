@@ -13,6 +13,22 @@ POLISH_ENCODER = "herbert_base_cased"
 MODERN = {"en": ["modernbert_base", "deberta_v3_base"], "pl": ["mdeberta_v3_base"]}  # ModernBERT is English only
 DECODER_LLM = "qwen3_0_6b"
 RANDOM_PREFIX = "random:"  # same architecture and tokenizer, weights from random initialisation
+
+
+def split_random(rep: str) -> tuple[dict, str]:
+    """("random:lr=3e-5,ep=30,p=8:org/model") -> ({"lr": 3e-5, "ep": 30, "p": 8}, "org/model").
+    The short form "random:org/model" has no options and keeps the first recipe (PROTOCOL item 17)."""
+    parts = str(rep).split(":")
+    if parts[0] != "random":
+        return {}, str(rep)
+    opts = {}
+    if len(parts) == 3:
+        for kv in parts[1].split(","):
+            k, v = kv.split("=")
+            opts[k] = float(v) if k == "lr" else int(v)
+    return opts, parts[-1]
+
+
 # First rule that matches a keyword in the dataset domain wins. No match: no domain encoder.
 DOMAIN_RULES = [
     (("legal",), "legal_bert"),

@@ -563,10 +563,11 @@ def run_finetune(cfg, ctx, idx, corr, device):
     seed = cfg["seed"]
     tr_texts = [ctx["texts"]["train"][i] for i in idx]
     model, tok = load_hf_classifier(cfg["rep"], ctx["n_classes"])
+    opts = pairing.split_random(cfg["rep"])[0]  # longer recipe for random weights (PROTOCOL item 19)
     fit = fit_hf(model, tok, tr_texts, ctx["y"]["train"][idx], ctx["texts"]["dev"],
                  ctx["y"]["dev"], device=device, seed=seed, max_len=MAX_LEN,
-                 batch_size=FT_BATCH, max_epochs=FT_MAX_EPOCHS, patience=FT_PATIENCE,
-                 lr=FT_LR_RANDOM if str(cfg["rep"]).startswith("random:") else FT_LR,
+                 batch_size=FT_BATCH, max_epochs=opts.get("ep", FT_MAX_EPOCHS), patience=opts.get("p", FT_PATIENCE),
+                 lr=opts.get("lr", FT_LR_RANDOM if str(cfg["rep"]).startswith("random:") else FT_LR),
                  checkpoint=checkpoint_path(cfg))
     fn = cov.hf_encode_fn(tok)
     train_counter = cov.subword_variant(fn, tr_texts, MAX_LEN)["counter"]
