@@ -1,1 +1,1 @@
-"""Analysis package for the repcov study (PROTOCOL sections 7 and 8)."""
+"""Tables and figures of the article from the result rows."""
