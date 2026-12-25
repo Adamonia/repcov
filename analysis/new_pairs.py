@@ -87,6 +87,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    if not list(Path(a.results).glob("new_pairs.jsonl*")):
+        print(f"no new_pairs rows in {a.results}: this test is left out")
+        return 0
     d = read(a.results, "new_pairs")
     if list(Path(a.results).glob("new_pairs_random.jsonl*")):
         d = pd.concat([d, read(a.results, "new_pairs_random")], ignore_index=True)
