@@ -1,13 +1,13 @@
-"""Convert the Tier P datasets in data/registry.yaml to the uniform format (PROTOCOL.md section 2).
+"""Convert the 13 Hugging Face datasets in data/registry.yaml to the uniform format.
 
 Run from the project root:
-    python data_prep\\hf_convert.py
-    python data_prep\\hf_convert.py --only fin_tweets_topic,lex_scotus
-    python data_prep\\hf_convert.py --force        (rebuild datasets that already have meta.json)
+    python data_prep/huggingface_datasets.py
+    python data_prep/huggingface_datasets.py --only fin_tweets_topic,lex_scotus
+    python data_prep/huggingface_datasets.py --force        (rebuild datasets that already have meta.json)
 
 Each dataset is loaded with the datasets library. Labels become strings, text is the
 text_fields joined with ". ". Cleaning, dedup against train, dev carve, caps and
-validation come from common.build_dataset, the same code as the Tier C converters.
+validation come from common.build_dataset, the same code as the GitHub converters.
 A dataset that fails is logged in data/processed/HF_FAILED.md and skipped.
 """
 import argparse
@@ -182,7 +182,7 @@ def _keep_labels(rows, keep, drops, reason):
 
 
 def split_80_10_10(rows):
-    """Stratified 80/10/10 split, seed 42 (PROTOCOL section 2). Returns (train, dev, test)."""
+    """Stratified 80/10/10 split, seed 42. Returns (train, dev, test)."""
     labels = [r[2] for r in rows]
     n = len(rows)
     test_pos = common.stratified_indices(labels, round(0.1 * n), SEED)
@@ -267,7 +267,7 @@ def convert_one(entry, loader):
         "source_url": str(entry.get("verified_url") or f"https://huggingface.co/datasets/{hf_id}"),
         "license": str(entry.get("license")),
         "citation": citation_of(entry),
-        "notes": f"{entry.get('notes') or ''} Converted by data_prep/hf_convert.py from {hf_id}.".strip(),
+        "notes": f"{entry.get('notes') or ''} Converted by data_prep/huggingface_datasets.py from {hf_id}.".strip(),
         "split_origin": split_origin,
     }
     if dev_origin:
@@ -313,11 +313,11 @@ def write_failures(path, attempted, failed):
     for name, hf_id, err in failed:
         rows[name] = f"| {name} | {hf_id} | {err} |"
     lines = [
-        "# Tier P conversion failures (data_prep/hf_convert.py)",
+        "# Conversion failures (data_prep/huggingface_datasets.py)",
         "",
         f"Last run: {now_iso()}",
         "",
-        "Failed datasets are skipped. Run data_prep\\hf_convert.py again to retry them.",
+        "Failed datasets are skipped. Run data_prep/huggingface_datasets.py again to retry them.",
         "",
         "| name | hf_id | error |",
         "|---|---|---|",
@@ -358,7 +358,7 @@ def run_entries(entries, loader, force):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Convert Tier P datasets from data/registry.yaml.")
+    ap = argparse.ArgumentParser(description="Convert the Hugging Face datasets from data/registry.yaml.")
     ap.add_argument("--registry", default=REGISTRY_PATH)
     ap.add_argument("--out", default=common.PROCESSED)
     ap.add_argument("--only", default="", help="comma-separated dataset names")

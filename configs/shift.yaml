@@ -1,7 +1,7 @@
-# Natural domain shifts (PROTOCOL item 16). Run with the shift data root:
+# Natural domain shifts. Run with the shift data root:
 #   python -m repcov.run --grid configs/shift.yaml --data-root data\shift --out results\runs_shift.jsonl
 # Level -1 scores the source-domain test set (test_in); level 0 scores the target-domain test set.
-# The setups are those of the 17 contrasts of item 15 (analysis/factors.py), full training set only.
+# The setups are those of the 17 contrasts (analysis/factors.py), full training set only.
 
 defaults:
   datasets: ["@local_datasets"]
@@ -74,7 +74,7 @@ blocks:
     model: finetune
     seed: [0, 1, 2]
 
-  - name: P3_frozen_large  # stage C (PROTOCOL item 16 e): one larger frozen embedder on all pairs
+  - name: P3_frozen_large  # one larger frozen embedder on all pairs
     rep: Qwen/Qwen3-Embedding-4B
     model: frozen_lr
     seed: [0]

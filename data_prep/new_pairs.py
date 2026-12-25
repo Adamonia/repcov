@@ -1,10 +1,10 @@
-"""New domain pairs for the confirmation of the shift result (PROTOCOL item 19).
+"""New domain pairs for the confirmation of the shift result.
 
 24 pairs from sources that no earlier pair uses; each source is used in one pair only. Same caps, splits and
 deduplication as data_prep/shifts.py. A label is kept only if both sides have at least MIN_TRAIN training and
 MIN_TEST test texts for it. If a pair cannot be built, the next reserve pair takes its place (fixed order).
 
-    python data_prep\\shifts_e.py --out data\\shift_e
+    python data_prep/new_pairs.py --out data/new_pairs
 """
 import argparse
 import collections
@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 import shifts as S  # noqa: E402
 from shifts import NLI, SENTIMENT3, Domain, _big, _three, clean, hf, processed, rows, split_off, three_way  # noqa: E402
 
-OUT = os.path.join(S.ROOT, "data", "shift_e")
+OUT = os.path.join(S.ROOT, "data", "new_pairs")
 MIN_TRAIN, MIN_TEST, N_PAIRS, SEED = 50, 10, 24, 42
 PARQUET = "refs/convert/parquet"
 URL = "https://huggingface.co/datasets/"

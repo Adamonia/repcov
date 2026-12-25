@@ -1,0 +1,10 @@
+# Written by data_prep/random_weights_recipe.py from the pilot.
+defaults:
+  datasets: ["@local_datasets"]
+  corruption: [-1.0, 0.0]
+  train_frac: 1.0
+  seed: 0
+blocks:
+  - name: R1_random
+    model: finetune
+    rep: ["random:lr=1e-5,ep=30,p=8:FacebookAI/roberta-base"]

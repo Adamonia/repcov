@@ -2,7 +2,7 @@
 # the HF API (huggingface.co/api/...) and datasets-server (datasets-server.huggingface.co).
 # "seen" = read on a real page. "est" = estimated, not read from a page. "unverified" = not seen.
 # Sizes are HF split sizes before the protocol filters, caps and de-duplication.
-# For all text_fields: join with ". " (PROTOCOL section 2).
+# For all text_fields: join with ". ".
 # Split rule when a split is missing: dev = 10 % of train (stratified, seed 42); if no test, 80/10/10.
 # Use the repo id exactly as written. Do not use loading scripts: for script repos use revision="refs/convert/parquet".
 
@@ -440,7 +440,7 @@ models:
     license: apache-2.0
     verified_url: https://huggingface.co/Qwen/Qwen3-Embedding-4B
     dtype: float16
-    notes: "Larger frozen embedder of the shift study, stage C (PROTOCOL item 16 e). Loaded in float16 on CUDA (about 8 GB)."
+    notes: "Larger frozen embedder of the shift study. Loaded in float16 on CUDA (about 8 GB)."
 
   - name: bge_base_en_v1_5
     hf_id: BAAI/bge-base-en-v1.5
@@ -464,7 +464,7 @@ models:
     verified_url: https://huggingface.co/intfloat/multilingual-e5-base
     notes: "Use for Polish data. Languages: 100 (from xlm-roberta)."
 
-  # Review round (PROTOCOL item 17). The ids are checked by scripts/windows/74_modern.bat before the runs
+  # Newer models
   # (the preflight loads each tokenizer and config); a failed load stops the step.
   - name: modernbert_base
     hf_id: answerdotai/ModernBERT-base

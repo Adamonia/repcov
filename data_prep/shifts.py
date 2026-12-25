@@ -1,4 +1,4 @@
-"""Natural domain shifts (PROTOCOL item 16): train on a source domain, test on a target domain.
+"""Natural domain shifts: train on a source domain, test on a target domain.
 
 Each directed shift becomes one folder in data/shift/<pair>__<source>__to__<target>/ with
   train.jsonl, dev.jsonl   from the source domain (caps 20,000 and 2,000, stratified, seed 42);
@@ -8,9 +8,9 @@ Each directed shift becomes one folder in data/shift/<pair>__<source>__to__<targ
 Test texts that also occur in the source train or dev split are dropped.
 
 Run from the project root (needs internet for Hugging Face and the UCI repository):
-    python data_prep\\shifts.py              (stage B)
-    python data_prep\\shifts.py --list
-    python data_prep\\shifts.py --only finance
+    python data_prep/shifts.py              (all 21 pairs)
+    python data_prep/shifts.py --list
+    python data_prep/shifts.py --only finance
 A pair that fails is reported and skipped; the others are still written.
 """
 import argparse
@@ -92,7 +92,7 @@ def processed(name):
     return meta, {s: common.read_jsonl(os.path.join(folder, f"{s}.jsonl")) for s in common.SPLITS}
 
 
-# ------------------------------------------------------------------ domains of stage B
+# ------------------------------------------------------------------ domains: first pairs
 
 def imdb():
     ds = hf("stanfordnlp/imdb")
@@ -241,10 +241,10 @@ def phrasebank():
                   te, f"https://huggingface.co/datasets/{repo}")
 
 
-# ------------------------------------------------------------------ domains of stage C
+# ------------------------------------------------------------------ domains: pairs added for the 13-pair test
 
 AMAZON_REPO = "datasets/McAuley-Lab/Amazon-Reviews-2023/raw/review_categories"
-AMAZON_LINES = 200000  # lines read from the start of each category file (PROTOCOL item 16 f)
+AMAZON_LINES = 200000  # lines read from the start of each category file
 _amazon_cats = []
 
 
@@ -338,7 +338,7 @@ def polemo_in_binary():
                   part("train"), part("dev"), part("test"), meta.get("source_url"))
 
 
-# ------------------------------------------------------------------ domains of stage D (PROTOCOL item 18)
+# ------------------------------------------------------------------ domains: the 8 added pairs
 
 def _big(rs, n=60000):
     """Stratified sample before splitting, so very large corpora stay fast."""
@@ -454,7 +454,7 @@ HUFF_PERIODS = {"2012_2014": ("2012", "2013", "2014"), "2016_2018": ("2016", "20
 
 
 def huff_categories():
-    """Categories with at least 1,500 articles in both periods, at most the 8 largest by total (item 18)."""
+    """Categories with at least 1,500 articles in both periods, at most the 8 largest by total."""
     from collections import Counter
     recs = _huffpost()
     cnt = {p: Counter(c for _, c, y in recs if y in ys) for p, ys in HUFF_PERIODS.items()}
@@ -528,7 +528,7 @@ def write_shift(pair, stage, src, tgt, out_root=OUT):
         "n_classes": len(src.label_names), "label_names": list(src.label_names),
         "source_url": src.source, "target_url": tgt.source,
         "n_train": len(train), "n_dev": len(dev), "n_test": len(test), "n_test_in": len(test_in),
-        "notes": "PROTOCOL item 16. test = target domain (level 0); test_in = source domain (level -1).",
+        "notes": "test = target domain (level 0); test_in = source domain (level -1).",
     }
     with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
@@ -563,11 +563,11 @@ def build(pairs, out_root=OUT):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--stage", default="B")
+    ap.add_argument("--stage", default="D", help="build the pairs up to this group (D = all 21)")
     ap.add_argument("--only", default=None, help="comma-separated pair ids")
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--out", default=OUT, help="output folder (stage D: data/shift_d)")
-    ap.add_argument("--exact", action="store_true", help="only the pairs of this stage")
+    ap.add_argument("--out", default=OUT, help="output folder")
+    ap.add_argument("--exact", action="store_true", help="only the pairs of this group")
     a = ap.parse_args(argv)
     keep = (lambda v: v[0] == a.stage) if a.exact else (lambda v: v[0] <= a.stage)
     pairs = [p for p, v in PAIRS.items() if keep(v)] if not a.only else a.only.split(",")

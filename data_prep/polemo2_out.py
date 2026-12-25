@@ -1,4 +1,4 @@
-"""Out-of-domain test set of KLEJ PolEmo 2.0-OUT, for the natural shift test (PROTOCOL item 12).
+"""Out-of-domain test set of KLEJ PolEmo 2.0-OUT, for the natural shift test.
 
 PolEmo 2.0-OUT has the training set of PolEmo 2.0-IN (medicine and hotel reviews) and a test set of
 product and school reviews. The models trained on polemo2_in are scored on this test set without any
@@ -9,7 +9,7 @@ training. The folder data/processed/polemo2_out gets:
   - meta.json, with the share of the PolEmo 2.0-OUT training texts that are in the polemo2_in training split.
 
 Run from the project root (needs the polemo2_in folder and internet access to Hugging Face):
-    python data_prep\\polemo2_out.py
+    python data_prep/polemo2_out.py
 """
 import json
 import os
@@ -79,7 +79,7 @@ def main():
         "counts": {"test_raw": len(ds["test"]), "test_nonempty": len(raw_test),
                    "test_dup_dropped": len(raw_test) - len(test)},
         "out_train_in_source_train": round(same, 4),
-        "notes": "Natural shift test (PROTOCOL item 12): the polemo2_in models are scored on this test set.",
+        "notes": "Natural shift test: the polemo2_in models are scored on this test set.",
     }
     with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)

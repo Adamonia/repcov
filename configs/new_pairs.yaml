@@ -1,4 +1,4 @@
-# New domain pairs (PROTOCOL item 19). Run with --data-root data\shift_e. Level -1 = source test set, level 0 = target.
+# The 24 new domain pairs. Data root: data/new_pairs. Level -1 = source test set, level 0 = target test set.
 defaults:
   datasets: ["@local_datasets"]
   corruption: [-1.0, 0.0]

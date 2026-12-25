@@ -1,4 +1,4 @@
-"""Shared helpers for the Tier C converters (uniform repcov format, see PROTOCOL.md section 2)."""
+"""Shared helpers for the GitHub converters (uniform repcov format)."""
 import json
 import os
 import random

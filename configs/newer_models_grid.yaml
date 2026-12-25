@@ -1,8 +1,8 @@
-# Review round (PROTOCOL item 17): natural domain shifts for the new encoders. Same pairs and rules as
-# configs/shift.yaml; one seed per shift. Run per block (scripts/windows/74_modern.bat sets the order).
+# Newer pretrained encoders, one decoder model and the general encoder from random weights, on the 22 datasets
+# (clean text and pseudo-words). Same rules as configs/grid.yaml; one seed.
 defaults:
-  datasets: ["@local_datasets"]
-  corruption: [-1.0, 0.0]
+  datasets: ["@all_datasets"]
+  corruption: [0.0, 0.1, 0.2]
   train_frac: 1.0
   seed: 0
   emb_init_std: 1.0

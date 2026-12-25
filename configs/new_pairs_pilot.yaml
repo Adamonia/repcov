@@ -1,4 +1,4 @@
-# Learning rate of the encoder with random weights (PROTOCOL item 19). Source domains of old pairs where the first
+# Learning rate of the encoder with random weights. Source domains of old pairs where the first
 # recipe stayed at the majority class. Only the development macro-F1 is used. Run with --data-root data\shift.
 defaults:
   datasets: [amazon_r34__amazon_books__to__amazon_electronics, finance__fin_tweets__to__phrasebank,

@@ -1,6 +1,6 @@
-"""Build all Tier C datasets (raw GitHub) and write data/processed/INDEX.md.
+"""Build the 9 datasets from GitHub sources and write data/processed/INDEX.md.
 
-Run from any directory:  python -I data_prep/build_tier_c.py
+Run from any directory:  python -I data_prep/github_datasets.py
 Downloads go to data/raw/ (skipped when present). Steps: convert, validate, index.
 """
 import json
@@ -70,9 +70,9 @@ def validate(name):
 
 def write_index(rows):
     lines = [
-        "# Tier C datasets (raw GitHub)",
+        "# datasets (raw GitHub)",
         "",
-        "Built by `data_prep/build_tier_c.py`. Splits: train, dev, test in `<name>/*.jsonl`.",
+        "Built by `data_prep/github_datasets.py`. Splits: train, dev, test in `<name>/*.jsonl`.",
         "Mean words per text is computed over all three splits after caps.",
         "",
         "| name | n_train | n_dev | n_test | n_classes | mean words per text | domain | license |",

@@ -2,7 +2,7 @@
 
 Source of truth: `data/registry.yaml`. Verified on 2026-11-25 with WebFetch of Hugging Face pages, the HF API and datasets-server. Sizes are HF split sizes before the protocol filters and caps.
 
-## Datasets (13, Tier P)
+## Datasets from Hugging Face (13)
 
 | name | hf_id (config) | classes | train / dev / test | lang | domain | dates | license | single-label handling |
 |---|---|---|---|---|---|---|---|---|

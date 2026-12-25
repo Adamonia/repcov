@@ -1,8 +1,8 @@
 """Pre-download every model in data/registry.yaml into the Hugging Face cache.
 
 Run from the project root:
-    python data_prep\\hf_models.py
-    python data_prep\\hf_models.py --only bert_base_uncased,roberta_base
+    python data_prep/models.py
+    python data_prep/models.py --only bert_base_uncased,roberta_base
 
 Uses huggingface_hub.snapshot_download. Flax, TensorFlow, ONNX and OpenVINO files are skipped to save disk.
 A model that fails is logged in data/processed/HF_MODELS_FAILED.md and skipped.
@@ -67,7 +67,7 @@ def main(argv=None):
     out_dir = os.path.abspath(args.out)
     os.makedirs(out_dir, exist_ok=True)
     lines = [
-        "# Model download failures (data_prep/hf_models.py)",
+        "# Model download failures (data_prep/models.py)",
         "",
         f"Last run: {datetime.datetime.now().isoformat(timespec='seconds')}",
         "",

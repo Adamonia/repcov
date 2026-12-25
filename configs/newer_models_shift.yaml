@@ -1,8 +1,8 @@
-# Review round (PROTOCOL item 17): the 22 datasets for the new encoders, clean text and pseudo-words. Same rules as
-# configs/grid_pc.yaml (block P1); one seed. Run per block (scripts/windows/74_modern.bat sets the order).
+# Newer pretrained encoders, one decoder model and the general encoder from random weights, on the 21 domain pairs.
+# Same pairs and rules as configs/shift.yaml; one seed.
 defaults:
-  datasets: ["@all_datasets"]
-  corruption: [0.0, 0.1, 0.2]
+  datasets: ["@local_datasets"]
+  corruption: [-1.0, 0.0]
   train_frac: 1.0
   seed: 0
   emb_init_std: 1.0
