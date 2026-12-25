@@ -1,4 +1,4 @@
-"""Coverage metrics measured before training (PROTOCOL section 5).
+"""Coverage metrics measured before training.
 
 A metric function takes train counts and a test variant.
 A test variant is a dict with the test unit counter and segmentation stats.

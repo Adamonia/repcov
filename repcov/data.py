@@ -1,4 +1,4 @@
-"""Load processed datasets (PROTOCOL section 2)."""
+"""Load processed datasets."""
 from __future__ import annotations
 
 import json

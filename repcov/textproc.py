@@ -1,4 +1,4 @@
-"""Word tokenizer and test corruption I3 (PROTOCOL sections 3 and 4)."""
+"""Word tokenizer and test corruption I3."""
 from __future__ import annotations
 
 import random
@@ -53,7 +53,7 @@ def corrupt_docs(docs: list[dict], rho: float, seed: int, forbidden: set) -> lis
     return [dict(d, text=corrupt_text(d["text"], rho, seed, d["id"], forbidden)) for d in docs]
 
 
-# Settings of the sparse feature extractors (PROTOCOL section 3, S1 to S3).
+# Settings of the sparse feature extractors.
 SPARSE_PARAMS = {
     # TF-IDF vocabularies keep the 200000 most frequent features with df >= 2. This bounds the memory of
     # multinomial LR (lbfgs history = features x classes, up to 100 classes).

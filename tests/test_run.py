@@ -108,7 +108,7 @@ def test_other_families_and_list(toy_root, tmp_path):
     assert all(r["n_train_used"] == 45 for r in rows)
     import yaml
     from pathlib import Path
-    timing = yaml.safe_load((Path(run.__file__).parents[1] / "configs" / "timing.yaml").read_text())
+    timing = yaml.safe_load((Path(run.__file__).parents[1] / "configs" / "run_times.yaml").read_text())
     run.print_list(run.expand_grid(g, registry={}), timing, "cpu", toy_root)
 
 
@@ -171,11 +171,6 @@ def test_sparse_rows_have_dev_f1_and_raw_jsd(toy_root, tmp_path):
     r = read(out)[0]
     assert r["dev_macro_f1"] is not None and 0 <= r["jsd_train_test"] <= 1
     assert r["n_params_trainable_seen"] == r["n_params"]
-
-
-def test_ft_rule_matches_analysis():
-    import analysis.common as ac
-    assert ac.FT_RULE == run.FT_RULE
 
 
 def test_weights_saved_and_recorded(tmp_path, monkeypatch):

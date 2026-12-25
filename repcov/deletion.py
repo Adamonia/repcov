@@ -1,15 +1,15 @@
-"""Deletion and masking control, and the natural shift test (PROTOCOL item 12).
+"""Deletion and masking control, and the natural shift test.
 
 Two questions: does the loss of fine-tuned encoders on unseen words come from the lost words or from the
 inserted ones? And does a mask on unseen words give the quality back, without training?
 
 Experiment "corrupt": the runs of the real-word control (one run per cell, full training set). The seeded
-sample of repcov.mechanism (at most N_DOCS test documents) is scored in nine conditions. A condition is a
+sample of repcov.attention (at most N_DOCS test documents) is scored in nine conditions. A condition is a
 version of the test text and a mask:
 
   version  clean     the original test text
            pseudo    the words at the I3 positions are replaced with pseudo-words (I3, rho = 0.2)
-           real      the same positions are replaced with real out-of-domain words (I3R)
+           real      the same positions are replaced with real out-of-domain words
            delete    the words at the same positions are deleted
   mask     none      no mask
            inserted  the inserted words are masked (oracle: their positions are known)
@@ -28,10 +28,10 @@ A word is a whitespace token. It is unseen when one of its word units with a let
 
 No model is trained again, except the sparse models and the logistic regression on frozen embeddings
 (from the cached train and dev embeddings), as in the real-word control.
-Output: results/masking.jsonl, one row per (run, condition). Resumable: done runs are skipped.
+Output: runs/deletion.jsonl, one row per (run, condition). Resumable: done runs are skipped.
 
-Usage: python -m repcov.masking --experiment corrupt [--families pretrained bpe] [--limit N] [--list]
-       python -m repcov.masking --experiment shift
+Usage: python -m repcov.deletion --experiment corrupt [--families pretrained bpe] [--limit N] [--list]
+       python -m repcov.deletion --experiment shift
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ import numpy as np
 from .textproc import pseudo_word, word_set, word_tokenize
 
 RHO = 0.2
-N_DOCS = 2000        # the sample of repcov.mechanism
+N_DOCS = 2000        # the sample of repcov.attention
 BATCH = 32
 SHIFT_SOURCE = "polemo2_in"
 SHIFT_TARGET = "polemo2_out"
@@ -334,7 +334,7 @@ SCORERS = {"pretrained": FineTuned, "frozen": Frozen, "bpe": Bpe, "sparse": Spar
 def select_runs(results: Path, experiment: str, families, datasets=None) -> list[dict]:
     """corrupt: the runs of the real-word control (full training set, one run per cell).
     shift: all polemo2_in runs on the full training set."""
-    from .rescore import per_cell, source_runs
+    from .score_real_words import per_cell, source_runs
     if experiment == "shift":
         datasets = [SHIFT_SOURCE]
     rows = source_runs(results, tuple(families), datasets)
@@ -358,7 +358,7 @@ def done_runs(out: Path, experiment: str) -> set:
 
 
 def sample(ctx) -> list[int]:
-    """The seeded test sample of repcov.mechanism."""
+    """The seeded test sample of repcov.attention."""
     n = len(ctx["ds"]["test"])
     return sorted(random.Random(f"mechanism|{ctx['name']}").sample(range(n), min(n, N_DOCS)))
 
@@ -448,8 +448,8 @@ def error_line(src, experiment, exc) -> dict:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--experiment", choices=("corrupt", "shift"), required=True)
-    ap.add_argument("--results", default="results")
-    ap.add_argument("--out", default="results/masking.jsonl")
+    ap.add_argument("--results", default="runs")
+    ap.add_argument("--out", default="runs/deletion.jsonl")
     ap.add_argument("--families", nargs="*", default=None,
                     help="default: pretrained bpe (corrupt); pretrained frozen bpe sparse (shift)")
     ap.add_argument("--datasets", nargs="*", default=None)

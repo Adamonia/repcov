@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "data_prep"))
-import shifts_e as E  # noqa: E402
+import new_pairs as E  # noqa: E402
 
 
 def _dom(name, counts, start):

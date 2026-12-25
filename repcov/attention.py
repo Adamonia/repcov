@@ -5,7 +5,7 @@ versions with the same corrupted positions (rho = 0.2, the positions of I3):
 
   clean       the original text;
   pseudo      pseudo-words (I3);
-  real        real out-of-domain words (I3R);
+  real        real out-of-domain words;
   real_whole  only real words that the tokeniser keeps as ONE piece (words the encoder knows as a unit);
   real_split  only real words that the tokeniser cuts into THREE or more pieces.
 
@@ -14,9 +14,9 @@ between the clean and the corrupted final-layer [CLS] vectors, and the attention
 layer on the pieces of the inserted words (mean over heads), also divided by the share of these pieces.
 
 At most N_DOCS test documents are used (a seeded sample), the same for every version.
-Output: results/mechanism.jsonl, one row per (run, version).
+Output: runs/attention.jsonl, one row per (run, version).
 
-Usage: python -m repcov.mechanism --results results --out results/mechanism.jsonl [--limit N]
+Usage: python -m repcov.attention --results runs --out runs/attention.jsonl [--limit N]
 """
 from __future__ import annotations
 
@@ -118,12 +118,12 @@ def score_version(model, tok, rows, device, max_len):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--results", default="results")
-    ap.add_argument("--out", default="results/mechanism.jsonl")
+    ap.add_argument("--results", default="runs")
+    ap.add_argument("--out", default="runs/attention.jsonl")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--device", default="auto")
     a = ap.parse_args(argv)
-    from .rescore import per_cell, source_runs
+    from .score_real_words import per_cell, source_runs
     rows = source_runs(Path(a.results), ("pretrained",))
     rows = per_cell([r for r in rows if r.get("train_frac") == 1.0], 1)
     out = Path(a.out)

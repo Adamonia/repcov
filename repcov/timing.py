@@ -1,7 +1,7 @@
 """Fair timing and energy benchmark (run AFTER the grid, alone, on an idle PC).
 
 Usage:
-  python -m repcov.bench --plan configs/bench_pc.yaml --out results/timing/timing_pc.jsonl --device cuda [--quick]
+  python -m repcov.timing --plan configs/timing_benchmark.yaml --out runs/timing.jsonl --device cuda [--quick]
 
 Fairness rules:
  1. One process runs all measurements one after the other. At the start, NVML must show a GPU

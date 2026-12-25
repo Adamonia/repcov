@@ -80,11 +80,11 @@ def test_stop_all_and_plan_checks(tmp_path, toy_root):
 
 
 def test_plan_list_and_real_plan(toy_root, tmp_path, capsys):
-    timing = yaml.safe_load((ROOT / "configs" / "timing.yaml").read_text())
+    timing = yaml.safe_load((ROOT / "configs" / "run_times.yaml").read_text())
     plan = make_plan(tmp_path, toy_root)
     out = launch.print_plan_list(plan, timing, toy_root)
     assert out[1] > 0 and out["total"] >= out[1]
-    real = launch.load_plan(ROOT / "configs" / "plan_pc.yaml")  # block names exist in grid_pc.yaml
+    real = launch.load_plan(ROOT / "configs" / "grid_streams.yaml")  # block names exist in grid.yaml
     assert [s["name"] for s in real["streams"]] == ["gpu_pretrained", "gpu_scratch", "cpu_sparse"]
     grid_blocks = {b["name"] for b in real["_grid"]["blocks"]}
     assert grid_blocks == {b for s in real["streams"] for b in s["blocks"]}  # every block is planned

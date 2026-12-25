@@ -11,7 +11,7 @@ Every run is scored at rho = 0, 0.1 and 0.2. The rho = 0 score must equal the ma
 (up to float16 rounding of the saved weights); the analysis checks this. The rows have the schema of the
 grid results plus corruption_kind = "real" and source_run_key.
 
-Usage: python -m repcov.rescore --results results [--kind real|fresh] [--out ...] [--families ...]
+Usage: python -m repcov.score_real_words --results runs [--kind real|fresh] [--out ...] [--families ...]
        [--datasets ...] [--limit N] [--per-cell K] [--full-only]
 The article uses --full-only --per-cell 1: one run per cell (dataset, family, representation, model,
 handling, initial scale, heads, BPE vocabulary) on the full training set, chosen with a fixed seed.
@@ -34,7 +34,7 @@ CORR = [0.0, 0.1, 0.2]
 # clean score is in the grid row.
 FRESH_SEED = 1000
 FRESH_CORR = [0.2]
-SOURCE_FILES = ("runs_pc_gpu_scratch.jsonl", "runs_pc_gpu_pretrained.jsonl", "runs_pc_cpu_sparse.jsonl")
+SOURCE_FILES = ("grid_scratch.jsonl", "grid_pretrained.jsonl", "grid_sparse.jsonl")
 FAMILIES = ("sparse", "scratch", "bpe", "pretrained", "frozen")
 
 _state = dict(path=None, words=None, skip=0)
@@ -180,9 +180,9 @@ def done_keys(out: Path) -> set:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--results", default="results")
+    ap.add_argument("--results", default="runs")
     ap.add_argument("--kind", choices=["real", "fresh"], default="real")
-    ap.add_argument("--out", default=None, help="default results/runs_realword.jsonl or runs_fresh.jsonl")
+    ap.add_argument("--out", default=None, help="default runs/grid_real_words.jsonl or runs_fresh.jsonl")
     ap.add_argument("--families", nargs="*", default=list(FAMILIES))
     ap.add_argument("--datasets", nargs="*", default=None)
     ap.add_argument("--per-cell", type=int, default=0, help="at most K runs per cell (0 = all)")
@@ -192,7 +192,7 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="only print the counts")
     a = ap.parse_args(argv)
 
-    a.out = a.out or str(Path(a.results) / ("runs_realword.jsonl" if a.kind == "real" else "runs_fresh.jsonl"))
+    a.out = a.out or str(Path(a.results) / ("grid_real_words.jsonl" if a.kind == "real" else "runs_fresh.jsonl"))
     corr = CORR if a.kind == "real" else FRESH_CORR
     rows = source_runs(Path(a.results), tuple(a.families), a.datasets)
     if a.full_only:

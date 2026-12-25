@@ -1,8 +1,8 @@
-"""Resumable grid runner (PROTOCOL sections 6 and 7).
+"""Resumable grid runner.
 
 Usage:
-  python -m repcov.run --grid configs/grid_cloud.yaml --out results/runs_cloud.jsonl
-  python -m repcov.run --list --grid configs/grid_pc.yaml
+  python -m repcov.run --grid configs/grid.yaml --out runs/grid.jsonl
+  python -m repcov.run --list --grid configs/grid.yaml
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from .vocab import build_vocab, count_tokens, encode_all, extend_vocab
 
 MAX_LEN = 256
 # Level -1 is no corruption: it scores the in-domain test set (test_in) of a shift dataset
-# (data_prep/shifts.py, PROTOCOL item 16). Level 0 then scores the target-domain test set.
+# (data_prep/shifts.py,). Level 0 then scores the target-domain test set.
 IN_DOMAIN = -1.0
 MAX_EPOCHS = {"pool": 10, "cnn": 8, "transformer": 8}
 # Small training sets get more epochs, so that every model gets at least MIN_STEPS updates.
@@ -116,7 +116,7 @@ FT_MAX_EPOCHS = 10
 FT_PATIENCE = 2
 FT_BATCH = 32
 FT_LR = 2e-5
-FT_LR_RANDOM = 1e-4  # random weights need a larger step (PROTOCOL item 17)
+FT_LR_RANDOM = 1e-4  # random weights need a larger step
 
 
 def canonical_json(cfg: dict) -> str:
@@ -347,7 +347,7 @@ def print_list(runs, timing, device, root=None, phases=None, registry=None):
             print(f"PHASE {ph} total: {h / 3600:.2f} h")
     print(f"{'GRAND TOTAL':<18}{tot_n:>7}{'':>14}{cum / 3600:>9.2f}")
     print(f"Datasets that are not on disk are assumed to have {DEFAULT_N_TRAIN} train docs. "
-          "Calibrate configs/timing.yaml.")
+          "Calibrate configs/run_times.yaml.")
     if registry:
         print_pairing(runs, registry, root)
 
@@ -563,7 +563,7 @@ def run_finetune(cfg, ctx, idx, corr, device):
     seed = cfg["seed"]
     tr_texts = [ctx["texts"]["train"][i] for i in idx]
     model, tok = load_hf_classifier(cfg["rep"], ctx["n_classes"])
-    opts = pairing.split_random(cfg["rep"])[0]  # longer recipe for random weights (PROTOCOL item 19)
+    opts = pairing.split_random(cfg["rep"])[0]  # longer recipe for random weights
     fit = fit_hf(model, tok, tr_texts, ctx["y"]["train"][idx], ctx["texts"]["dev"],
                  ctx["y"]["dev"], device=device, seed=seed, max_len=MAX_LEN,
                  batch_size=FT_BATCH, max_epochs=opts.get("ep", FT_MAX_EPOCHS), patience=opts.get("p", FT_PATIENCE),
@@ -698,7 +698,7 @@ def execute(cfg, ctx, corr, device):
 
 def move_superseded_ft(path) -> int:
     """Move fine-tune rows of an old fine-tuning rule (rule v1 rows have no ft_rule) from a results file
-    to results/superseded/<same name>. The launcher calls it before it starts the streams, when no other
+    to runs/superseded/<same name>. The launcher calls it before it starts the streams, when no other
     process writes the file. Returns the number of moved rows. Errors only print a warning: the analysis
     also drops these rows."""
     p = Path(path)
@@ -937,7 +937,7 @@ def main(argv=None):
     ap.add_argument("--max-hours", type=float, default=None)
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--retry-errors", action="store_true")
-    ap.add_argument("--timing", default=str(root_dir / "configs" / "timing.yaml"))
+    ap.add_argument("--timing", default=str(root_dir / "configs" / "run_times.yaml"))
     ap.add_argument("--data-root", default=None)
     ap.add_argument("--blocks", default=None, help="comma-separated block names to run (default all)")
     a = ap.parse_args(argv)

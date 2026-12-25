@@ -1,10 +1,10 @@
 """Start several grid streams in parallel (one repcov.run process per stream).
 
 Usage:
-  python -m repcov.launch --plan configs/plan_pc.yaml [--device cuda] [--status] [--list]
+  python -m repcov.launch --plan configs/grid_streams.yaml [--device cuda] [--status] [--list]
 
 A plan is a YAML file:
-  grid: configs/grid_pc.yaml          # optional, this is the default
+  grid: configs/grid.yaml          # optional, this is the default
   streams:
     - {name: s1, blocks: [A, B], device: cuda, env: {REPCOV_THREADS: "4"}}
 Optional stream keys: out, log, datasets, data_root, max_hours.
@@ -35,14 +35,14 @@ def _path(p) -> Path:
 
 def load_plan(path) -> dict:
     plan = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    plan["grid"] = str(_path(plan.get("grid", "configs/grid_pc.yaml")))
+    plan["grid"] = str(_path(plan.get("grid", "configs/grid.yaml")))
     grid = yaml.safe_load(Path(plan["grid"]).read_text(encoding="utf-8"))
     known = {b["name"] for b in grid["blocks"]}
     used = set()
     for s in plan["streams"]:
         s.setdefault("device", "auto")
         s.setdefault("env", {})
-        s["out"] = str(_path(s.get("out", f"results/runs_pc_{s['name']}.jsonl")))
+        s["out"] = str(_path(s.get("out", f"runs/{s['name']}.jsonl")))
         s["log"] = str(_path(s.get("log", f"logs/{s['name']}.log")))
         bad = [b for b in s["blocks"] if b not in known]
         if bad:
@@ -129,7 +129,7 @@ def launch(plan: dict, device=None, every: float = 600.0, poll: float = 1.0, log
     for s in plan["streams"]:
         n = run.move_superseded_ft(s["out"])
         if n:
-            log(f"moved {n} fine-tune rows of an old rule from {s['out']} to results/superseded/")
+            log(f"moved {n} fine-tune rows of an old rule from {s['out']} to runs/superseded/")
     def start(s):
         Path(s["out"]).parent.mkdir(parents=True, exist_ok=True)
         Path(s["log"]).parent.mkdir(parents=True, exist_ok=True)
@@ -236,7 +236,7 @@ def main(argv=None):
     ap.add_argument("--status", action="store_true", help="print the status and exit")
     ap.add_argument("--list", action="store_true", help="print estimated hours and exit")
     ap.add_argument("--status-every", type=float, default=600.0, help="seconds between status lines")
-    ap.add_argument("--timing", default=str(ROOT / "configs" / "timing.yaml"))
+    ap.add_argument("--timing", default=str(ROOT / "configs" / "run_times.yaml"))
     ap.add_argument("--data-root", default=None)
     a = ap.parse_args(argv)
     plan = load_plan(a.plan)

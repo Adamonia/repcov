@@ -61,9 +61,9 @@ def fake_root(tmp_path):
     return tmp_path
 
 
-def test_grid_pc_resolves_against_registry(tmp_path, capsys):
+def test_grid_resolves_against_registry(tmp_path, capsys):
     root = fake_root(tmp_path)
-    grid = yaml.safe_load((ROOT / "configs" / "grid_pc.yaml").read_text(encoding="utf-8"))
+    grid = yaml.safe_load((ROOT / "configs" / "grid.yaml").read_text(encoding="utf-8"))
     runs = run.expand_grid(grid, registry=REG, root=root)
     names = {d["name"] for d in REG["datasets"]}
     hf_ids = {m["hf_id"] for m in REG["models"]}
@@ -90,7 +90,7 @@ def test_grid_pc_resolves_against_registry(tmp_path, capsys):
     ph = {b["name"]: b["phase"] for b in grid["blocks"]}
     assert [ph[b] for b in order] == sorted(ph[b] for b in order)
     # --list prints per-block and cumulative hours, phase totals, and the pairing table
-    run.main(["--list", "--grid", str(ROOT / "configs" / "grid_pc.yaml"), "--device", "cuda",
+    run.main(["--list", "--grid", str(ROOT / "configs" / "grid.yaml"), "--device", "cuda",
               "--data-root", str(root)])
     out = capsys.readouterr().out
     assert "PHASE 1 total" in out and "GRAND TOTAL" in out and "cumulative h" in out

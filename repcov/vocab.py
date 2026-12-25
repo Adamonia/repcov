@@ -1,4 +1,4 @@
-"""Word vocabularies and the five unseen-token handlings (PROTOCOL section 3).
+"""Word vocabularies and the five unseen-token handlings.
 
 Row 0 is PAD. Row 1 is the special row (UNK or ZERO). Words start at row 2.
 Only random_rows reads dev and test text. All other handlings read train only.

@@ -9,7 +9,7 @@ BERT_EN = "bert_base_uncased"
 FROZEN = {"en": ["qwen3_embedding_0_6b", "bge_base_en_v1_5"],
           "pl": ["qwen3_embedding_0_6b", "multilingual_e5_base"]}
 POLISH_ENCODER = "herbert_base_cased"
-# Review round (PROTOCOL item 17): newer encoders, one decoder LLM, and the general encoder from random weights.
+# Newer encoders, one decoder LLM, and the general encoder from random weights.
 MODERN = {"en": ["modernbert_base", "deberta_v3_base"], "pl": ["mdeberta_v3_base"]}  # ModernBERT is English only
 DECODER_LLM = "qwen3_0_6b"
 RANDOM_PREFIX = "random:"  # same architecture and tokenizer, weights from random initialisation
@@ -17,7 +17,7 @@ RANDOM_PREFIX = "random:"  # same architecture and tokenizer, weights from rando
 
 def split_random(rep: str) -> tuple[dict, str]:
     """("random:lr=3e-5,ep=30,p=8:org/model") -> ({"lr": 3e-5, "ep": 30, "p": 8}, "org/model").
-    The short form "random:org/model" has no options and keeps the first recipe (PROTOCOL item 17)."""
+    The short form "random:org/model" has no options and keeps the first recipe."""
     parts = str(rep).split(":")
     if parts[0] != "random":
         return {}, str(rep)

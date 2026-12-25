@@ -5,7 +5,7 @@ import time
 import pytest
 import yaml
 
-from repcov import bench, run
+from repcov import run, timing as bench
 
 
 @pytest.fixture(autouse=True)

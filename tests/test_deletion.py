@@ -4,7 +4,7 @@ import json
 import pytest
 
 from conftest import write_dataset
-from repcov import masking as M
+from repcov import deletion as M
 from repcov.realword import corrupt_text_real
 from repcov.textproc import corrupt_text
 
@@ -66,14 +66,14 @@ def _grid(root, results, tiny_dir, frozen_dir=None):
     results.mkdir(exist_ok=True)
     base = {"datasets": ["toy"], "corruption": [0.0, 0.2], "train_frac": 1.0, "seed": 0}
     plans = {
-        "runs_pc_gpu_pretrained.jsonl": [{"name": "P1", "rep": str(tiny_dir), "model": "finetune"}],
-        "runs_pc_gpu_scratch.jsonl": [{"name": "B1", "rep": "bpe", "model": "pool", "bpe_vocab": 300},
+        "grid_pretrained.jsonl": [{"name": "P1", "rep": str(tiny_dir), "model": "finetune"}],
+        "grid_scratch.jsonl": [{"name": "B1", "rep": "bpe", "model": "pool", "bpe_vocab": 300},
                                       {"name": "B2", "rep": "bpe", "model": "transformer", "heads": 2,
                                        "bpe_vocab": 300}],
-        "runs_pc_cpu_sparse.jsonl": [{"name": "S1", "rep": "tfidf_word", "model": "lr"}],
+        "grid_sparse.jsonl": [{"name": "S1", "rep": "tfidf_word", "model": "lr"}],
     }
     if frozen_dir:
-        plans["runs_pc_gpu_pretrained.jsonl"].append({"name": "P2", "rep": str(frozen_dir), "model": "frozen_lr"})
+        plans["grid_pretrained.jsonl"].append({"name": "P2", "rep": str(frozen_dir), "model": "frozen_lr"})
     for name, blocks in plans.items():
         out = results / name
         n_ok, n_err = run.run_grid({"defaults": base, "blocks": blocks}, out, root=root, device="cpu",
@@ -90,7 +90,7 @@ def _grid(root, results, tiny_dir, frozen_dir=None):
 def test_corrupt_and_shift_end_to_end(env, tiny_dir, tmp_path):
     results = tmp_path / "results"
     grid = _grid(env, results, tiny_dir)
-    out = results / "masking.jsonl"
+    out = results / "deletion.jsonl"
     args = ["--results", str(results), "--out", str(out), "--device", "cpu"]
     assert M.main(["--experiment", "corrupt", "--families", "pretrained", "bpe", "sparse"] + args) == 0
     rows = [r for r in _rows(out) if r["experiment"] == "corrupt"]
@@ -120,14 +120,6 @@ def test_corrupt_and_shift_end_to_end(env, tiny_dir, tmp_path):
     assert {r["condition"] for r in shift} == set(M.SHIFT) and all(r["status"] == "ok" for r in shift)
     assert len({r["source_run_key"] for r in shift}) == 4
 
-    from analysis import masking as A
-    lines = A.run(str(tmp_path / "out"), str(results))
-    assert any(l.startswith("Decision:") for l in lines)
-    text = (tmp_path / "out" / "masking_decision.md").read_text(encoding="utf-8")
-    assert text.split(":")[1].split()[0] in ("GO", "STOP", "UNDECIDED")
-    for name in ("article_masking_conditions", "article_masking_tests", "article_shift"):
-        assert (tmp_path / "out" / f"{name}.csv").is_file()
-
 
 def test_frozen_encoder_masking(env, tiny_dir, tmp_path):
     pytest.importorskip("sentence_transformers")
@@ -137,7 +129,7 @@ def test_frozen_encoder_masking(env, tiny_dir, tmp_path):
     SentenceTransformer(modules=[word, models.Pooling(word.get_word_embedding_dimension(), "mean")]).save(str(st_dir))
     results = tmp_path / "results"
     grid = _grid(env, results, tiny_dir, frozen_dir=st_dir)
-    out = results / "masking.jsonl"
+    out = results / "deletion.jsonl"
     assert M.main(["--experiment", "corrupt", "--families", "frozen", "--results", str(results),
                    "--out", str(out), "--device", "cpu"]) == 0
     rows = _rows(out)

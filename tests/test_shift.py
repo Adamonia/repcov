@@ -1,4 +1,4 @@
-"""Natural domain shifts (PROTOCOL item 16): level -1 scores test_in, data prep, analysis."""
+"""Natural domain shifts: level -1 scores test_in and data preparation."""
 import json
 import shutil
 import sys
@@ -90,75 +90,3 @@ def test_write_shift_dedupes_and_writes_meta(tmp_path):
     bad = shifts.Domain("t", "en", "x", ["a", "b"], [], [], rs("te", ["q"], ["a"]), "")
     with pytest.raises(ValueError):
         shifts.write_shift("p", "B", src, bad, out_root=tmp_path)
-
-
-# ------------------------------------------------------------------ analysis
-
-def setups():
-    """Setups of shift.yaml as result rows (design columns only)."""
-    out = []
-    for model, hands in (("pool", ["random_rows", "unk_untrained", "unk_trained", "zero"]),
-                         ("cnn", ["random_rows", "unk_trained", "zero"]),
-                         ("transformer", ["random_rows", "unk_untrained", "unk_trained", "zero"])):
-        for h in hands:
-            for s in (1.0, 0.02):
-                out.append(dict(rep_family="scratch", rep="word", model=model, handling=h, emb_init_std=s,
-                                heads=4 if model == "transformer" else None))
-    out.append(dict(rep_family="scratch", rep="word_subword", model="pool", handling="subword_compose"))
-    for model in ("pool", "transformer"):
-        for h in ("unk_trained", "zero"):
-            for cap in (2000, 10000):
-                out.append(dict(rep_family="scratch", rep="word", model=model, handling=h, emb_init_std=1.0,
-                                vocab_cap=cap, heads=4 if model == "transformer" else None))
-        for v in (1000, 8000, 32000):
-            out.append(dict(rep_family="bpe", rep="bpe", model=model, bpe_vocab=v,
-                            heads=4 if model == "transformer" else None))
-    for rep, model in (("tfidf_word", "lr"), ("tfidf_char", "lr"), ("counts_word", "nb")):
-        out.append(dict(rep_family="sparse", rep=rep, model=model))
-    out.append(dict(rep_family="frozen", rep="Qwen/Qwen3-Embedding-0.6B", model="frozen_lr"))
-    out.append(dict(rep_family="pretrained", rep="roberta-base", model="finetune", ft_rule="v2_max10ep_p2"))
-    return out
-
-
-def rows_for(datasets, levels, rng, noise):
-    rows = []
-    for i, s in enumerate(setups()):
-        loss = 0.05 + 0.004 * i  # the same order of robustness in both files
-        for d in datasets:
-            for seed in (0, 1):
-                key = f"{d}|{i}|{seed}"
-                for lev, f1 in zip(levels, (0.8, 0.8 - loss - noise * rng.standard_normal())):
-                    rows.append({**s, "dataset": d, "corruption": lev, "macro_f1": f1, "seed": seed,
-                                 "train_frac": 1.0, "status": "ok", "run_key": key})
-    return rows
-
-
-def test_shift_analysis_end_to_end(tmp_path):
-    from analysis import shift
-    rng = np.random.default_rng(0)
-    res = tmp_path / "results"
-    res.mkdir()
-    with open(res / "runs.jsonl", "w") as f:
-        for r in rows_for([f"d{k}" for k in range(5)], (0.0, 0.2), rng, 0.0005):
-            f.write(json.dumps(r) + "\n")
-    sh = res / "runs_shift.jsonl"
-    names = ["p1__a__to__b", "p1__b__to__a", "p2__c__to__d", "p3__e__to__f", "p3__f__to__e"]
-    with open(sh, "w") as f:
-        for r in rows_for(names, (-1.0, 0.0), rng, 0.0005):
-            f.write(json.dumps(r) + "\n")
-    lines = shift.run(tmp_path / "out", sh, res)
-    text = (tmp_path / "out" / "shift_decision.md").read_text(encoding="utf-8")
-    assert "TRANSFER" in text.splitlines()[0] and "NO TRANSFER" not in text
-    t = __import__("pandas").read_csv(tmp_path / "out" / "shift_contrasts.csv")
-    assert len(t) == 17 and t.robust_n.max() == 3  # three pairs, not five directed shifts
-    assert np.corrcoef(t.robust, t.pseudo_robust)[0, 1] > 0.9
-    assert any("same sign" in l.lower() for l in lines)
-
-
-def test_perm_spearman():
-    from analysis.shift import perm_spearman
-    x = np.arange(17.0)
-    r, p = perm_spearman(x, x, n=2000)
-    assert r == pytest.approx(1.0) and p < 0.001
-    r, p = perm_spearman(x, -x, n=2000)
-    assert p > 0.99
