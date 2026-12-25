@@ -5,10 +5,10 @@ __pycache__/
 venv/
 data/raw/
 data/processed/
-results/
+data/shift/
+data/new_pairs/
+runs/
+output/
 logs/
 cache/
-analysis/out*/
-*.zip
-*.bundle
 desktop.ini
