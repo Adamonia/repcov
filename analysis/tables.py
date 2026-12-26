@@ -82,21 +82,30 @@ def ranks(x: Data):
 
 
 def table_06_cost(x: Data):
-    """Timing benchmark: medians per setup, and tests against fine-tuned RoBERTa (paired by dataset and seed)."""
+    """Accuracy against fine-tuned RoBERTa on 20 datasets, and medians of the timing benchmark (4 datasets, 3 seeds)."""
     d = read(x.results, "timing")
-    d["setup"] = d["rep"].str.split("/").str[-1] + " " + d.model
-    t = d.groupby("setup").agg(macro_f1=("macro_f1", "mean"), train_s=("train_wall_s", "median"),
-                               gpu_energy_kj=("train_gpu_energy_above_idle_J", lambda v: v.median() / 1000),
-                               docs_per_s=("infer_docs_per_s", "median"), latency_ms=("latency_ms_p50", "median"),
-                               gpu_memory_mb=("peak_vram_mb", "median"))
-    f1, time = (d.pivot_table(index=["dataset", "seed"], columns="setup", values=v) for v in ("macro_f1", "train_wall_s"))
-    ref, others = "roberta-base finetune", [s for s in t.index if s != "roberta-base finetune"]
-    for s in others:
-        t.loc[s, ["d_f1", "p_f1", "p_time"]] = ((f1[s] - f1[ref]).mean(), wilcoxon_p(f1[s] - f1[ref]),
-                                                wilcoxon_p(np.log(time[s] / time[ref])))
-    for c in ("p_f1", "p_time"):
-        t.loc[others, c] = holm(t.loc[others, c])
-    return t.sort_values("gpu_energy_kj", ascending=False).reset_index()
+    keys = ["rep", "model"]
+    t = d.groupby(keys).agg(train_s=("train_wall_s", "median"),
+                            gpu_energy_kj=("train_gpu_energy_above_idle_J", lambda v: v.median() / 1000),
+                            docs_per_s=("infer_docs_per_s", "median"), latency_ms=("latency_ms_p50", "median"),
+                            gpu_memory_mb=("peak_vram_mb", "median")).sort_values("gpu_energy_kj", ascending=False)
+    time = d.pivot_table(index="dataset", columns=keys, values="train_wall_s")
+    ref = ("FacebookAI/roberta-base", "finetune")
+    # The same setups in the main grid: seeds averaged, one value per dataset.
+    design = ["handling", "heads", "bpe_vocab"]
+    same = x.full[(x.full.corruption == 0.0) & x.full.vocab_cap.isna()].merge(
+        d[keys + design].drop_duplicates().fillna(-1), how="inner", left_on=keys, right_on=keys, suffixes=("", "_timed"))
+    for c in design:
+        same = same[same[c].fillna(-1) == same[f"{c}_timed"]]
+    same = same[~((same["rep"] == "word") & (same.emb_init_std != 0.02))]
+    f1 = same.pivot_table(index="dataset", columns=keys, values="macro_f1")
+    f1 = f1[f1[ref].notna()]
+    for s in t.index:
+        t.loc[s, "macro_f1"] = f1[s].mean()
+        t.loc[s, ["speedup_min", "speedup_max"]] = (time[ref] / time[s]).min(), (time[ref] / time[s]).max()
+        if s != ref:
+            t.loc[s, ["d_f1", "p"]] = (f1[s] - f1[ref]).mean(), wilcoxon_p(f1[s] - f1[ref])
+    return t.assign(p=holm(t.p)).reset_index()
 
 
 # ------------------------------------------------------------------ Section 5.3
