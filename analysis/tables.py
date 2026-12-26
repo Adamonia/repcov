@@ -108,8 +108,11 @@ def changes(d):
 
 
 def table_07_real_words(x: Data):
-    """Pseudo-words against real words, on the same runs."""
+    """Pseudo-words against real words, on the same runs: one run per cell, full training set."""
     real = read(x.results, "grid_real_words").drop(columns="run_key").rename(columns={"source_run_key": "run_key"})
+    cell = ["dataset", "rep", "model", "handling", "emb_init_std", "heads", "bpe_vocab"]
+    runs = real[(real.corruption == 0.0) & (real.train_frac == 1.0)].sort_values("run_key").drop_duplicates(cell).run_key
+    real = real[real.run_key.isin(runs)]
     pseudo, real, rows = changes(x.full[x.full.run_key.isin(real.run_key)]), changes(real), []
     for f, label in FAMILY.items():
         a, b = (d[d.rep_family == f].groupby("dataset")[["macro_f1", "fertility"]].mean() for d in (pseudo, real))
