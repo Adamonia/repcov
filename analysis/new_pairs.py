@@ -63,7 +63,7 @@ def test(name, role, by_direction, keep=None) -> dict:
                 p=wilcoxon_p(x, "greater"))
 
 
-def analyse(d, majority) -> tuple[pd.DataFrame, pd.Series]:
+def analyse(d, majority) -> pd.DataFrame:
     small, encoder, rand = d[is_small(d)], d[is_encoder(d)], d[is_random(d)]
     er = effective_robustness(d, SOURCE, TARGET)
     er = {k: er[f(er)].groupby("dataset").ER.mean() for k, f in (("small", is_small), ("encoder", is_encoder), ("random", is_random))}
@@ -76,7 +76,20 @@ def analyse(d, majority) -> tuple[pd.DataFrame, pd.Series]:
     t["p_holm"] = np.nan
     t.loc[t.role == "secondary", "p_holm"] = holm(t.p[t.role == "secondary"])
     t["directions_left_out"] = [diff.dropna().index.nunique() - len(ok)] * 2 + [rand.dataset.nunique() - len(ok_random)] * 2
-    return t, diff.dropna().groupby(pair_of).mean().rename("loss_difference")
+    return t
+
+
+def per_pair_table(d) -> pd.DataFrame:
+    """Table F2: macro-F1 on the source and target test sets, and the two differences, for each pair."""
+    er = effective_robustness(d, SOURCE, TARGET)
+    t, robust = pd.DataFrame(), {}
+    for name, select in (("small", is_small), ("encoder", is_encoder), ("random", is_random)):
+        g = d[select(d)].groupby(["dataset", "corruption"]).macro_f1.mean().unstack("corruption").groupby(pair_of).mean()
+        t[f"{name}_source"], t[f"{name}_target"] = g.get(SOURCE), g.get(TARGET)
+        robust[name] = er[select(er)].groupby("dataset").ER.mean().groupby(pair_of).mean()
+    t["loss_difference"] = (t.small_source - t.small_target) - (t.encoder_source - t.encoder_target)
+    t["er_difference"] = robust["encoder"] - robust["small"]
+    return t.sort_values("loss_difference", ascending=False).rename_axis("pair").reset_index()
 
 
 def main(argv=None):
@@ -99,9 +112,9 @@ def main(argv=None):
     else:
         counts = {n: pd.read_json(Path(a.data) / n / "dev.jsonl", lines=True).label.astype(str).value_counts().to_dict()
                   for n in d.dataset.unique()}
-    t, per_pair = analyse(d, {n: majority_f1(c) for n, c in counts.items()})
+    t = analyse(d, {n: majority_f1(c) for n, c in counts.items()})
     t.to_csv(out / "new_pairs_tests.csv", index=False)
-    per_pair.to_csv(out / "new_pairs_by_pair.csv")
+    per_pair_table(d).to_csv(out / "new_pairs_by_pair.csv", index=False)
     print(t.round(4).to_string(index=False))
     print("Primary result:", "CONFIRMED" if t.p[0] < ALPHA else "NOT CONFIRMED")
     return 0
