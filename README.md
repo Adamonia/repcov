@@ -38,9 +38,9 @@ The steps can also run one by one. A stopped step continues when the same comman
 | `python reproduce.py shift` | domain shift, 4,560 models | Tables 5, 10, 11 |
 | `python reproduce.py real-words attention deletion` | tests on the saved models of the grid | Tables 7, 9; Section 5.3 |
 | `python reproduce.py newer-models` | newer encoders, random weights | Table 11 |
-| `python reproduce.py new-pairs` | confirmation on 24 new domain pairs | |
+| `python reproduce.py new-pairs` | confirmation on 24 new domain pairs | Table 12, Appendix F |
 | `python reproduce.py timing` | time, speed and energy (idle PC) | Table 6 |
-| `python reproduce.py tables --results runs` | all tables and figures, in `output/` | Tables 5 to 11; Figures 3 to 5 |
+| `python reproduce.py tables --results runs` | all tables and figures, in `output/` | Tables 5 to 12; Figures 3 to 5 |
 
 Before a long run, the tests check the installation: `python -m pytest -q` (CPU, about 2 minutes).
 
@@ -65,7 +65,7 @@ the ZIP file in its archive goes to `data/raw/so20_check_7z/` (see `data_prep/so
 
 The branch [`archive/full-study`](https://github.com/Adamonia/repcov/tree/archive/full-study) keeps the
 complete state before this version: the study protocol (`PROTOCOL.md`), the Windows scripts and the analyses
-that only the technical report uses (choice before training, training fraction, model weights, mask on unseen words).
+of Appendix E (choice before training, dataset statistics, model weights, mask on unseen words).
 
 ## License
 
