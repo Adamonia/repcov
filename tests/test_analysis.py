@@ -24,6 +24,15 @@ def test_contrast_measures_the_loss_of_a_minus_the_loss_of_b():
     assert len(u) == 6 and np.allclose(u.loss, -0.1) and np.allclose(u.clean, 0)
 
 
+def test_contrast_compares_setups_with_the_same_scale_and_model():
+    """Subword composition is used with pooling only. A weak Transformer or another scale must not enter its reference."""
+    d = pd.DataFrame([r for i in range(6) for r in rows(f"d{i}", "zero", 0.8, 0.7) + rows(f"d{i}", "small", 0.9, 0.8, emb_init_std=0.02)
+                      + rows(f"d{i}", "weak", 0.5, 0.2, model="transformer", heads=4.0)
+                      + rows(f"d{i}", "sub", 0.8, 0.7, rep="word_subword", handling="subword_compose")])
+    u = C.per_unit(C.prepare(d), next(c for c in C.CONTRASTS if c[0] == "Subword composition vs zero"))
+    assert len(u) == 6 and np.allclose(u.clean, 0) and np.allclose(u.loss, 0)
+
+
 def test_effective_robustness_is_zero_on_the_line_and_positive_above_it():
     d = [r for k, f in enumerate((0.5, 0.6, 0.7, 0.8)) for r in rows("d", k, f, f - 0.1)]
     d = effective_robustness(pd.DataFrame(d + rows("d", "enc", 0.8, 0.8, rep_family="pretrained")), 0.0, 0.2)
