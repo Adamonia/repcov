@@ -147,13 +147,17 @@ def table_08_handlings(x: Data):
     """Slope of macro-F1 on the share of rare units, for the handlings of the word models."""
     s = slopes(x.grid[x.grid.rep_family == "scratch"], "under5_rate", 0.005)
     w = s.groupby(["dataset", "handling", "emb_init_std"]).slope.mean().unstack(["handling", "emb_init_std"])
+    # Subword composition is used with pooling only: its reference is zero vectors with pooling.
+    pool = s[(s.model == "pool") & s.vocab_cap.isna() & (s.handling == "zero")]
+    pool = pool.groupby(["dataset", "emb_init_std"]).slope.mean().unstack("emb_init_std")
+    reference = lambda h, scale: pool[scale] if h == "subword_compose" else w["zero", scale]
     t = pd.DataFrame({"handling": list(HANDLING)}).set_index("handling")
     for scale in (0.02, 1.0):
         for h in HANDLING:
             if (h, scale) in w:
                 t.loc[h, f"slope_{scale}"] = w[h, scale].median()
                 if h != "zero":
-                    t.loc[h, f"p_{scale}"] = wilcoxon_p(w[h, scale] - w["zero", scale])
+                    t.loc[h, f"p_{scale}"] = wilcoxon_p(w[h, scale] - reference(h, scale))
         t[f"p_{scale}"] = holm(t[f"p_{scale}"])
     for h in HANDLING:
         if (h, 0.02) in w:
