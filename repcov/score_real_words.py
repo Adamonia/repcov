@@ -34,7 +34,7 @@ CORR = [0.0, 0.1, 0.2]
 # clean score is in the grid row.
 FRESH_SEED = 1000
 FRESH_CORR = [0.2]
-SOURCE_FILES = ("grid_scratch.jsonl", "grid_pretrained.jsonl", "grid_sparse.jsonl")
+SOURCE_FILES = ("grid_scratch.jsonl", "grid_pretrained.jsonl", "grid_sparse.jsonl", "grid_scale.jsonl")
 FAMILIES = ("sparse", "scratch", "bpe", "pretrained", "frozen")
 
 _state = dict(path=None, words=None, skip=0)

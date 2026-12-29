@@ -1,0 +1,23 @@
+# BPE and subword models at the initial scale 0.02 on the 22 datasets. grid.yaml has them at 1.0 only.
+defaults:
+  datasets: [20ng, abusive_clauses_pl, ag_news, arxiv_abstracts_single, cve_cwe, devign_defect, drug_reviews,
+             fin_tweets_sentiment, fin_tweets_topic, health_fact, lex_ledgar, lex_scotus, medical_abstracts, mr,
+             ohsumed, patent_abstracts, polemo2_in, pubmed20k_rct, r52, r8, so20, so_quality]
+  corruption: [0.0, 0.1, 0.2]
+  train_frac: 1.0
+  emb_init_std: 0.02
+
+blocks:
+  - name: B1_bpe
+    rep: bpe
+    variants:
+      - {model: pool}
+      - {model: transformer, heads: 4}
+    bpe_vocab: [1000, 8000, 32000]
+    seed: [0, 1]
+
+  - name: E2_subword_pool
+    rep: word_subword
+    model: pool
+    handling: subword_compose
+    seed: [0, 1, 2]

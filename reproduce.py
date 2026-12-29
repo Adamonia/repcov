@@ -32,6 +32,8 @@ STEPS = {
     "grid": ("clean text and unseen words, 7,484 models: Tables 5, 7 and 8, Figures 3 to 5",
              [["-m", "repcov.launch", "--plan", "configs/grid_streams.yaml"]]),
     "shift": ("domain shift, 4,560 models: Tables 5, 10 and 11", [grid("shift", "shift", "data/shift")]),
+    "scale": ("BPE and subword models at the initial scale 0.02, 930 models: Tables 5 to 10 and C2",
+              [grid("scale_grid", "grid_scale"), grid("scale_shift", "shift_scale", "data/shift")]),
     "real-words": ("unseen real words: Table 7",
                    [["-m", "repcov.score_real_words", "--results", "runs", "--full-only", "--per-cell", "1"]]),
     "attention": ("attention on the inserted pieces: Table 9", [["-m", "repcov.attention"]]),
@@ -45,7 +47,7 @@ STEPS = {
     "timing": ("training time, speed and energy: Table 6 (run it alone on an idle PC)",
                [["-m", "repcov.timing", "--plan", "configs/timing_benchmark.yaml", "--out", "runs/timing.jsonl"]]),
 }
-SAVE_WEIGHTS = {"grid"}   # real-words, attention and deletion use the saved models of the grid
+SAVE_WEIGHTS = {"grid", "scale"}   # real-words, attention and deletion use the saved models of the grid
 
 
 def run(command, save_weights=False):

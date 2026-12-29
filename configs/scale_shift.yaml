@@ -1,0 +1,22 @@
+# BPE and subword models at the initial scale 0.02 on the 21 pairs of domains. shift.yaml has them at 1.0 only.
+# Level -1 scores the source-domain test set; level 0 scores the target-domain test set.
+defaults:
+  datasets: ["@local_datasets"]
+  corruption: [-1.0, 0.0]
+  train_frac: 1.0
+  emb_init_std: 0.02
+
+blocks:
+  - name: B1_bpe
+    rep: bpe
+    variants:
+      - {model: pool}
+      - {model: transformer, heads: 4}
+    bpe_vocab: [1000, 8000, 32000]
+    seed: [0, 1]
+
+  - name: E2_subword_pool
+    rep: word_subword
+    model: pool
+    handling: subword_compose
+    seed: [0, 1, 2]
