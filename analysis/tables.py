@@ -51,7 +51,7 @@ def table_05_contrasts(x: Data):
     unseen, shift = C.contrast_table(x.grid), C.contrast_table(C.shift_levels(x.shift), pairs=True)
     er_unseen = C.contrast_table(as_levels(effective_robustness(x.full, 0.0, 0.2)))
     er_shift = C.contrast_table(as_levels(effective_robustness(x.shift, SOURCE, TARGET)), pairs=True)
-    t = pd.DataFrame({"clean": unseen.clean, "clean_p": unseen.clean_p})
+    t = unseen[["clean", "clean_lo", "clean_hi", "clean_p"]].copy()
     for name, s in (("unseen_loss", unseen), ("unseen_er", er_unseen), ("shift_loss", shift), ("shift_er", er_shift)):
         t[name], t[f"{name}_lo"], t[f"{name}_hi"], t[f"{name}_p"] = s.loss, s.loss_lo, s.loss_hi, s.loss_p
     return t.reset_index()
