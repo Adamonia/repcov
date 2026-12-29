@@ -26,7 +26,7 @@ def name(r) -> str | None:
         return next((v for k, v in NEWER.items() if k in rep), None)
     parts = [rep, r.model] + ([f"h{r.heads:.0f}"] if r.model == "transformer" and pd.notna(r.heads) else [])
     if f == "bpe":
-        return " ".join(parts + [f"{r.bpe_vocab:.0f}"])
+        return " ".join(parts + [f"{r.bpe_vocab:.0f}"] + ([f"s{r.emb_init_std:g}"] if pd.notna(r.emb_init_std) else []))
     parts += [str(r.handling)] + ([f"s{r.emb_init_std:g}"] if pd.notna(r.emb_init_std) else [])
     return " ".join(parts + ([f"cap{r.vocab_cap:.0f}"] if pd.notna(r.vocab_cap) else []))
 
