@@ -45,7 +45,8 @@ STEPS = {
                   [grid("new_pairs", "new_pairs", "data/new_pairs"), grid("new_pairs_pilot", "new_pairs_pilot", "data/shift"),
                    ["data_prep/random_weights_recipe.py"], grid("new_pairs_random", "new_pairs_random", "data/new_pairs")]),
     "timing": ("training time, speed and energy: Table 6 (run it alone on an idle PC)",
-               [["-m", "repcov.timing", "--plan", "configs/timing_benchmark.yaml", "--out", "runs/timing.jsonl"]]),
+               [["-m", "repcov.timing", "--plan", "configs/timing_benchmark.yaml", "--out", "runs/timing.jsonl"],
+                ["-m", "repcov.timing", "--plan", "configs/timing_scale.yaml", "--out", "runs/timing_scale.jsonl"]]),
 }
 SAVE_WEIGHTS = {"grid", "scale"}   # real-words, attention and deletion use the saved models of the grid
 
