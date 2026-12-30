@@ -83,8 +83,16 @@ def ranks(x: Data):
 
 def table_06_cost(x: Data):
     """Accuracy against fine-tuned RoBERTa on 20 datasets, and medians of the timing benchmark (4 datasets, 3 seeds)."""
-    d = read(x.results, "timing")
     keys = ["rep", "model"]
+    d = read(x.results, "timing")
+    # BPE and subword models at the scale 0.02: only the training differs from the scale 1.0 of the benchmark. Thus,
+    # its time and energy come from a second session, and speed and memory from the benchmark.
+    second = read(x.results, "timing_scale")
+    second = second[second.emb_init_std == 0.02]
+    training = ["train_wall_s", "train_gpu_energy_above_idle_J"]
+    at = d.set_index(keys + ["dataset", "seed"])
+    at.loc[pd.MultiIndex.from_frame(second[keys + ["dataset", "seed"]]), training] = second[training].values
+    d = at.reset_index()
     t = d.groupby(keys).agg(train_s=("train_wall_s", "median"),
                             gpu_energy_kj=("train_gpu_energy_above_idle_J", lambda v: v.median() / 1000),
                             docs_per_s=("infer_docs_per_s", "median"), latency_ms=("latency_ms_p50", "median"),
@@ -97,7 +105,7 @@ def table_06_cost(x: Data):
         d[keys + design].drop_duplicates().fillna(-1), how="inner", left_on=keys, right_on=keys, suffixes=("", "_timed"))
     for c in design:
         same = same[same[c].fillna(-1) == same[f"{c}_timed"]]
-    same = same[~((same["rep"] == "word") & (same.emb_init_std != 0.02))]
+    same = same[same.emb_init_std.isna() | (same.emb_init_std == 0.02)]
     f1 = same.pivot_table(index="dataset", columns=keys, values="macro_f1")
     f1 = f1[f1[ref].notna()]
     for s in t.index:
@@ -282,7 +290,7 @@ def text_roberta_advantage(x: Data):
               "TF-IDF words + LR": dict(rep="tfidf_word"), "Word counts + NB": dict(rep="counts_word"),
               "Word pooling": dict(**word, model="pool"), "Word CNN": dict(**word, model="cnn"),
               "Word Transformer": dict(**word, model="transformer", heads="4.0"),
-              "BPE Transformer (8,000)": dict(rep="bpe", model="transformer", heads="4.0", bpe_vocab="8000.0")}
+              "BPE Transformer (8,000)": dict(rep="bpe", model="transformer", bpe_vocab="8000.0", emb_init_std="0.02")}
     level = lambda spec: C.select(d, spec).groupby(["corruption", "dataset"]).macro_f1.mean()
     ref, rows = level(dict(rep="FacebookAI/roberta-base")), []
     for name, spec in others.items():
