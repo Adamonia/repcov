@@ -20,8 +20,8 @@ from scipy import stats
 
 from . import contrasts as C
 from . import setups as S
-from .common import (FAMILY, SOURCE, TARGET, as_levels, effective_robustness, holm, pair_of, read, read_grid, spearman,
-                     wilcoxon_p)
+from .common import (FAMILY, SOURCE, TARGET, as_levels, effective_robustness, holm, pair_of, read, read_grid,
+                     read_shift, spearman, wilcoxon_p)
 
 ADDED_8 = {"spam", "toxicity", "hate", "nli_fic_gov", "nli_tel_trav", "sentiment_apps", "news_topic", "news_time"}
 CORPORA = {"amazon": "amazon", "ng": "newsgroups", "reviews_pl": "polish", "nli": "mnli", "news": "huffpost"}
@@ -36,7 +36,7 @@ class Data:
     def __init__(self, results):
         self.results = results
         self.grid = read_grid(results)
-        self.shift = read(results, "shift")
+        self.shift = read_shift(results)
         self.newer, self.newer_shift = read(results, "newer_models_grid"), read(results, "newer_models_shift")
         self.full = self.grid[self.grid.train_frac == 1.0]
 
@@ -209,9 +209,12 @@ def loss_by_pair(d):
 
 
 def table_11_link(x: Data):
-    """Link between the two kinds of robustness, and the tests on the added pairs and models."""
-    grid = pd.concat([x.grid, x.newer], ignore_index=True)
-    shift = pd.concat([x.shift, x.newer_shift], ignore_index=True)
+    """Link between the two kinds of robustness, and the tests on the added pairs and models.
+
+    The setups are those of the plan: the later models at scale 0.02 are part of the single choices only."""
+    first_grid, first_shift = x.grid[~x.grid.later], x.shift[~x.shift.later]
+    grid = pd.concat([first_grid, x.newer], ignore_index=True)
+    shift = pd.concat([first_shift, x.newer_shift], ignore_index=True)
     rows = []
 
     def link(name, data, a, b):
@@ -228,12 +231,12 @@ def table_11_link(x: Data):
         s, e = S.scores(grid, part), S.er_scores(grid, part)
         link(f"Link, {len(s)} setups", data, s.loss_unseen, s.loss_shift)
         link(f"Link, {len(e)} setups, with ER", data, e.er_unseen, e.er_shift)
-    s = S.scores(x.grid, x.shift)
+    s = S.scores(first_grid, first_shift)
     link(f"Link, {len(s)} setups (without the additional models)", "21 pairs", s.loss_unseen, s.loss_shift)
 
     general = lambda d: d[(d.rep_family == "pretrained") & d.rep.isin(S.GENERAL)]
     random_init = lambda d: d[d.rep_family == "random_init"]
-    new, new_random = x.shift[added(x.shift)], x.newer_shift[added(x.newer_shift)]
+    new, new_random = first_shift[added(first_shift)], x.newer_shift[added(x.newer_shift)]
     er = as_levels(effective_robustness(new, SOURCE, TARGET))
     choice = {c[0]: c for c in C.CONTRASTS}
     effect = lambda d, c: C.per_unit(C.prepare(d), choice[c], pairs=True).loss.dropna()

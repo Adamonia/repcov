@@ -41,7 +41,19 @@ def read(results, name) -> pd.DataFrame:
 
 def read_grid(results) -> pd.DataFrame:
     """The main grid: 22 datasets, all setups, clean text and pseudo-words."""
-    return pd.concat([read(results, f"grid_{x}") for x in ("sparse", "scratch", "pretrained")], ignore_index=True)
+    return mark_later(pd.concat([read(results, f"grid_{x}") for x in ("sparse", "scratch", "pretrained", "scale")],
+                                ignore_index=True))
+
+
+def read_shift(results) -> pd.DataFrame:
+    """The 21 pairs of domains, 40 directed shifts."""
+    return mark_later(pd.concat([read(results, x) for x in ("shift", "shift_scale")], ignore_index=True))
+
+
+def mark_later(d) -> pd.DataFrame:
+    """Column `later`: the BPE and subword models at the initial scale 0.02. They were added after the main analysis,
+    so the fit of effective robustness and the link over complete setups do not use them."""
+    return d.assign(later=(d.rep_family.eq("bpe") | d.rep.eq("word_subword")) & d.emb_init_std.eq(0.02))
 
 
 def pair_of(shift_name) -> str:
@@ -92,9 +104,10 @@ def effective_robustness(d, clean, hard) -> pd.DataFrame:
     y = d[d.corruption == hard].set_index("run_key").rename(columns={"macro_f1": "y"})
     r = y.join(x, how="inner").reset_index()
     lx, ly = logit(r.x.clip(0.001, 0.999)), logit(r.y.clip(0.001, 0.999))
+    in_fit = r.rep_family.isin(NO_PRETRAINING) & ~(r.later.eq(True) if "later" in r else False)
     r["ER"] = np.nan
     for _, i in r.groupby("dataset").groups.items():
-        b = i[r.rep_family[i].isin(NO_PRETRAINING)]
+        b = i[in_fit[i]]
         if len(b) >= 3 and lx[b].std() > 1e-9:
             slope, intercept = np.polyfit(lx[b], ly[b], 1)
             r.loc[i, "ER"] = r.y[i] - expit(intercept + slope * lx[i])

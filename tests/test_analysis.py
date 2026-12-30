@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from analysis import contrasts as C, new_pairs as N, tables as T  # noqa: E402
-from analysis.common import SOURCE, TARGET, effective_robustness, holm, spearman, wilcoxon_p  # noqa: E402
+from analysis.common import SOURCE, TARGET, effective_robustness, holm, mark_later, spearman, wilcoxon_p  # noqa: E402
 
 
 def rows(dataset, key, clean, hard, **design):
@@ -31,6 +31,13 @@ def test_contrast_compares_setups_with_the_same_scale_and_model():
                       + rows(f"d{i}", "sub", 0.8, 0.7, rep="word_subword", handling="subword_compose")])
     u = C.per_unit(C.prepare(d), next(c for c in C.CONTRASTS if c[0] == "Subword composition vs zero"))
     assert len(u) == 6 and np.allclose(u.clean, 0) and np.allclose(u.loss, 0)
+
+
+def test_later_models_are_not_in_the_fit_of_effective_robustness():
+    d = pd.DataFrame([r for k, f in enumerate((0.5, 0.6, 0.7, 0.8)) for r in rows("d", k, f, f - 0.1)]
+                     + rows("d", "bpe", 0.8, 0.4, rep_family="bpe", rep="bpe", bpe_vocab=8000.0, emb_init_std=0.02))
+    d = effective_robustness(mark_later(d), 0.0, 0.2).set_index("rep_family").ER
+    assert d["scratch"].abs().max() < 0.01 and d["bpe"] < -0.25
 
 
 def test_effective_robustness_is_zero_on_the_line_and_positive_above_it():
