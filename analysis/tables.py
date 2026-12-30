@@ -239,7 +239,7 @@ def loss_by_pair(d):
 def table_11_link(x: Data):
     """Link between the two kinds of robustness, and the tests on the added pairs and models.
 
-    The setups are those of the plan: the later models at scale 0.02 are part of the single choices only."""
+    The main test uses the setups that were chosen first. A second test adds the later models at scale 0.02."""
     first_grid, first_shift = x.grid[~x.grid.later], x.shift[~x.shift.later]
     grid = pd.concat([first_grid, x.newer], ignore_index=True)
     shift = pd.concat([first_shift, x.newer_shift], ignore_index=True)
@@ -255,12 +255,16 @@ def table_11_link(x: Data):
 
     t = [C.contrast_table(d, p).loss for d, p in ((x.grid, False), (C.shift_levels(x.shift), True))]
     link("Link, 17 single choices", "21 pairs", *t)
-    for data, part in (("21 pairs", shift), ("first 13 pairs", shift[~added(shift)]), ("8 added pairs", shift[added(shift)])):
-        s, e = S.scores(grid, part), S.er_scores(grid, part)
-        link(f"Link, {len(s)} setups", data, s.loss_unseen, s.loss_shift)
-        link(f"Link, {len(e)} setups, with ER", data, e.er_unseen, e.er_shift)
-    s = S.scores(first_grid, first_shift)
-    link(f"Link, {len(s)} setups (without the additional models)", "21 pairs", s.loss_unseen, s.loss_shift)
+    all_grid = pd.concat([x.grid, x.newer], ignore_index=True)
+    all_shift = pd.concat([x.shift, x.newer_shift], ignore_index=True)
+    for g, d, later in ((grid, shift, ""), (all_grid, all_shift, " (with the later setups)")):
+        for data, part in (("21 pairs", d), ("first 13 pairs", d[~added(d)]), ("8 added pairs", d[added(d)])):
+            s, e = S.scores(g, part), S.er_scores(g, part)
+            link(f"Link, {len(s)} setups{later}", data, s.loss_unseen, s.loss_shift)
+            link(f"Link, {len(e)} setups{later}, with ER", data, e.er_unseen, e.er_shift)
+    for g, d in ((first_grid, first_shift), (x.grid, x.shift)):
+        s = S.scores(g, d)
+        link(f"Link, {len(s)} setups (without the additional models)", "21 pairs", s.loss_unseen, s.loss_shift)
 
     general = lambda d: d[(d.rep_family == "pretrained") & d.rep.isin(S.GENERAL)]
     random_init = lambda d: d[d.rep_family == "random_init"]
