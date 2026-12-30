@@ -57,6 +57,26 @@ def table_05_contrasts(x: Data):
     return t.reset_index()
 
 
+def table_c2_scales(x: Data):
+    """Effects at each initial scale alone, and effect of the scale in each type of model (p not corrected)."""
+    combined = ("BPE 8k vs words, pooling", "BPE 8k vs words, Transformer", "BPE 1k vs 8k", "BPE 32k vs 8k",
+                "Subword composition vs zero", "CNN vs pooling", "Transformer vs pooling")
+    choice = {c[0]: c for c in C.CONTRASTS}
+    todo = [(n, s, (n, dict(choice[n][1], emb_init_std=s), dict(choice[n][2], emb_init_std=s), choice[n][3]))
+            for n in combined for s in ("0.02", "1.0")]
+    for label, unit in (("word", C.WORD), ("BPE", dict(rep_family="bpe"))):
+        for m in ("pool", "cnn", "transformer") if label == "word" else ("pool", "transformer"):
+            a, b = (dict(unit, model=m, emb_init_std=s) for s in ("1.0", "0.02"))
+            todo.append((f"0.02 vs 1.0, {label} {m}", "both", ("", a, b, ("emb_init_std",))))
+    grid, shift, rows = C.prepare(x.grid), C.prepare(C.shift_levels(x.shift)), []
+    for name, scale, c in todo:
+        u, v = C.per_unit(grid, c), C.per_unit(shift, c, pairs=True)
+        rows.append(dict(contrast=name, scale=scale, clean=u.clean.mean(), clean_p=wilcoxon_p(u.clean),
+                         unseen_loss=u.loss.mean(), unseen_loss_p=wilcoxon_p(u.loss),
+                         shift_loss=v.loss.mean(), shift_loss_p=wilcoxon_p(v.loss)))
+    return pd.DataFrame(rows)
+
+
 # ------------------------------------------------------------------ Section 5.2
 def ranks(x: Data):
     """Mean rank of each setup on clean text, on the largest complete block of datasets and setups (Fig. 4)."""
@@ -390,8 +410,8 @@ def text_rare_units(x: Data):
     return pd.DataFrame({"shift": rise(x.shift, SOURCE, TARGET), "unseen_words": rise(x.full, 0.0, 0.2)}).reset_index()
 
 
-TABLES = [table_05_contrasts, ranks, table_06_cost, table_07_real_words, table_08_handlings, table_09_attention,
-          table_10_families, table_11_link, text_unseen_loss, text_roberta_advantage, text_deletion, text_extra_pieces,
+TABLES = [table_05_contrasts, table_c2_scales, ranks, table_06_cost, table_07_real_words, table_08_handlings,
+          table_09_attention, table_10_families, table_11_link, text_unseen_loss, text_roberta_advantage, text_deletion, text_extra_pieces,
           text_truncation, text_heads, text_correlations, text_equivalence, text_mixed_model, text_rare_units]
 
 
