@@ -62,9 +62,12 @@ def test_floor_rule_leaves_out_a_direction_that_was_not_learned():
 @pytest.mark.skipif(not (ROOT / "results" / "shift.jsonl.gz").is_file(), reason="needs the published result rows")
 def test_main_numbers_of_the_article():
     x = T.Data(ROOT / "results")
-    assert x.grid.shape[0] == 22452 and x.shift.shape[0] == 9120
-    t = T.table_05_contrasts(x).set_index("contrast").loc["Pretrained encoder, fine-tuned vs small Transformer"]
-    assert t.clean == pytest.approx(0.065, abs=5e-4) and t.unseen_loss == pytest.approx(-0.038, abs=5e-4)
-    assert t.shift_loss == pytest.approx(0.047, abs=5e-4) and t.shift_loss_p == pytest.approx(0.004, abs=5e-4)
+    assert x.grid.shape[0] == 23442 and x.shift.shape[0] == 10320
+    t = T.table_05_contrasts(x).set_index("contrast")
+    enc = t.loc["Pretrained encoder, fine-tuned vs small Transformer"]
+    assert enc.clean == pytest.approx(0.065, abs=5e-4) and enc.unseen_loss == pytest.approx(-0.038, abs=5e-4)
+    assert enc.shift_loss == pytest.approx(0.047, abs=5e-4) and enc.shift_loss_p == pytest.approx(0.004, abs=5e-4)
+    bpe = t.loc["BPE 8k vs words, Transformer"]
+    assert bpe.unseen_loss == pytest.approx(-0.096, abs=5e-4) and bpe.unseen_loss_p < 0.001
     f = T.table_10_families(x).set_index("rep_family")
     assert f.loc["pretrained", "loss"] < f.loc["frozen", "loss"] < f.loc["scratch", "loss"]
