@@ -24,7 +24,7 @@ For training, install PyTorch with CUDA first (https://pytorch.org).
 
 ## Reproduce
 
-The full study trains more than 12,000 models. One RTX 4090 needs several days.
+The full study trains more than 13,000 models. One RTX 4090 needs several days.
 
     python reproduce.py train
     python reproduce.py tables --results runs
@@ -36,11 +36,12 @@ The steps can also run one by one. A stopped step continues when the same comman
 | `python reproduce.py data models` | datasets, domain pairs, pretrained models | Tables 2 to 4 |
 | `python reproduce.py grid` | clean text and unseen words, 7,484 models | Tables 5, 7, 8; Figures 3 to 5 |
 | `python reproduce.py shift` | domain shift, 4,560 models | Tables 5, 10, 11 |
+| `python reproduce.py scale` | BPE and subword models at the initial scale 0.02, 930 models | Tables 5 to 8, 10, C2 |
 | `python reproduce.py real-words attention deletion` | tests on the saved models of the grid | Tables 7, 9; Section 5.3 |
 | `python reproduce.py newer-models` | newer encoders, random weights | Table 11 |
 | `python reproduce.py new-pairs` | confirmation on 24 new domain pairs | Table 12, Appendix F |
 | `python reproduce.py timing` | time, speed and energy (idle PC) | Table 6 |
-| `python reproduce.py tables --results runs` | all tables and figures, in `output/` | Tables 5 to 12; Figures 3 to 5 |
+| `python reproduce.py tables --results runs` | all tables and figures, in `output/` | Tables 5 to 12, C1, C2; Figures 3 to 5 |
 
 Before a long run, the tests check the installation: `python -m pytest -q` (CPU, about 2 minutes).
 
